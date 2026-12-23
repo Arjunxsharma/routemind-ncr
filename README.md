@@ -1,1 +1,0 @@
-# routemind-ncr

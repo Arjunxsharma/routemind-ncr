@@ -1,0 +1,2649 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>RouteMind NCR — Navigate Smarter. Predict Better. Travel Efficiently.</title>
+<meta name="description" content="RouteMind NCR — an honest urban mobility intelligence tool for Delhi, Faridabad, Noida, Gurugram and Ghaziabad. Real OSRM routing, real weather, transparent heuristics." />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧭</text></svg>" />
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin=""/>
+
+<style>
+/* ============================================================
+   RouteMind NCR — Styles
+   ============================================================ */
+:root{
+  --radius: 16px;
+  --radius-sm: 10px;
+  --font: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+}
+html[data-theme="dark"]{
+  --bg:#0a0e13;
+  --bg-soft:#0f151d;
+  --panel:#121a24;
+  --panel-2:#17212e;
+  --panel-3:#1d2836;
+  --border:#243244;
+  --border-soft:#1a2431;
+  --text:#e8eef6;
+  --text-2:#b6c6d8;
+  --muted:#7e93aa;
+  --accent:#2fd6a5;
+  --accent-2:#4d9fff;
+  --warn:#ffb454;
+  --danger:#ff6b6b;
+  --ok:#2fd6a5;
+  --shadow: 0 18px 40px -18px rgba(0,0,0,.85);
+  --shadow-sm: 0 6px 18px -10px rgba(0,0,0,.8);
+  --tile-filter: invert(1) hue-rotate(180deg) brightness(.92) contrast(.92) saturate(.85);
+}
+html[data-theme="light"]{
+  --bg:#f4f7fb;
+  --bg-soft:#eef3f9;
+  --panel:#ffffff;
+  --panel-2:#f7f9fc;
+  --panel-3:#eef3f9;
+  --border:#dde5ef;
+  --border-soft:#e8eef5;
+  --text:#0e1a28;
+  --text-2:#33475e;
+  --muted:#64788e;
+  --accent:#0f9d76;
+  --accent-2:#2563eb;
+  --warn:#b26a00;
+  --danger:#d64545;
+  --ok:#0f9d76;
+  --shadow: 0 18px 40px -22px rgba(16,42,73,.35);
+  --shadow-sm: 0 6px 18px -12px rgba(16,42,73,.3);
+  --tile-filter:none;
+}
+
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  font-family:var(--font);
+  background:var(--bg);
+  color:var(--text);
+  line-height:1.5;
+  min-height:100vh;
+  overflow-x:hidden;
+  -webkit-font-smoothing:antialiased;
+  transition:background-color .35s ease, color .35s ease;
+}
+body::before{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:
+    radial-gradient(900px 520px at 8% -12%, rgba(47,214,165,.10), transparent 62%),
+    radial-gradient(820px 520px at 100% -5%, rgba(77,159,255,.11), transparent 62%);
+}
+html[data-theme="light"] body::before{
+  background:
+    radial-gradient(900px 520px at 8% -12%, rgba(15,157,118,.10), transparent 62%),
+    radial-gradient(820px 520px at 100% -5%, rgba(37,99,235,.10), transparent 62%);
+}
+
+h1,h2,h3,h4{margin:0;letter-spacing:-.02em;font-weight:700}
+p{margin:0}
+a{color:var(--accent-2);text-decoration:none}
+a:hover{text-decoration:underline}
+small{font-size:12px}
+.muted{color:var(--muted)}
+.small{font-size:12.5px}
+
+/* ---------- Top bar ---------- */
+.topbar{
+  position:sticky;top:0;z-index:1200;
+  display:flex;align-items:center;gap:18px;
+  padding:11px 22px;
+  border-bottom:1px solid var(--border);
+  background:var(--bg);
+  background:color-mix(in srgb, var(--bg) 82%, transparent);
+  backdrop-filter:blur(14px);
+  -webkit-backdrop-filter:blur(14px);
+}
+.brand{display:flex;align-items:center;gap:12px;flex-shrink:0}
+.brand-mark{
+  width:40px;height:40px;border-radius:12px;
+  background:linear-gradient(135deg,var(--accent),var(--accent-2));
+  display:grid;place-items:center;
+  font-weight:800;font-size:14px;color:#fff;letter-spacing:.5px;
+  box-shadow:0 8px 22px -10px rgba(47,214,165,.9);
+  flex-shrink:0;
+}
+.brand h1{font-size:16px;line-height:1.15;font-weight:800}
+.brand h1 span{color:var(--accent)}
+.brand .tagline{font-size:11px;color:var(--muted);letter-spacing:.2px}
+
+.tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;flex:1;justify-content:center;padding:0 4px}
+.tabs::-webkit-scrollbar{display:none}
+.tab{
+  border:0;background:transparent;color:var(--muted);
+  padding:8px 14px;border-radius:10px;font:inherit;font-size:13.5px;font-weight:500;
+  cursor:pointer;white-space:nowrap;transition:background .18s,color .18s,transform .18s;
+}
+.tab:hover{color:var(--text);background:var(--panel-2)}
+.tab.active{
+  color:#fff;font-weight:700;
+  background:linear-gradient(135deg,var(--accent),var(--accent-2));
+  box-shadow:0 8px 20px -12px rgba(47,214,165,.9);
+}
+.icon-btn{
+  width:40px;height:40px;border-radius:12px;flex-shrink:0;
+  border:1px solid var(--border);background:var(--panel-2);color:var(--text);
+  font-size:17px;cursor:pointer;display:grid;place-items:center;transition:.18s;
+}
+.icon-btn:hover{background:var(--panel-3);transform:translateY(-1px)}
+
+/* ---------- Layout ---------- */
+main{
+  max-width:1520px;margin:0 auto;padding:20px 22px 64px;
+  position:relative;z-index:1;
+}
+.view{display:none;animation:fadeUp .38s cubic-bezier(.2,.8,.2,1)}
+.view.active{display:block}
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+
+.panel{
+  background:var(--panel);
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  box-shadow:var(--shadow-sm);
+}
+.panel-pad{padding:18px}
+.section-title{
+  display:flex;align-items:baseline;justify-content:space-between;gap:12px;
+  margin:22px 0 12px;
+}
+.section-title h2{font-size:17px}
+.section-title p{font-size:12.5px;color:var(--muted)}
+
+/* ---------- Planner ---------- */
+.planner-grid{
+  display:grid;
+  grid-template-columns:370px minmax(0,1fr);
+  gap:16px;align-items:start;
+}
+.sidebar{padding:18px;display:flex;flex-direction:column;gap:14px;position:sticky;top:78px}
+.side-head h2{font-size:18px}
+.side-head p{font-size:12.5px;color:var(--muted);margin-top:2px}
+
+.field{display:flex;flex-direction:column;gap:6px}
+.field label{
+  font-size:11px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--muted);
+}
+.select,input[type="number"],input[type="time"],input[type="text"]{
+  width:100%;padding:10px 12px;border-radius:11px;border:1px solid var(--border);
+  background:var(--panel-2);color:var(--text);font:inherit;font-size:14px;
+  outline:none;transition:border-color .18s,box-shadow .18s,background .18s;
+}
+.select:hover,input:hover{background:var(--panel-3)}
+.select:focus,input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(47,214,165,.15)}
+.loc-row{display:flex;gap:8px}
+.loc-row .select{flex:1;min-width:0}
+.loc-meta{font-size:11.5px;color:var(--muted);min-height:15px;line-height:1.4}
+.swap-row{display:flex;justify-content:flex-end;margin:-6px 0}
+
+.btn{
+  border:1px solid var(--border);background:var(--panel-2);color:var(--text);
+  padding:10px 16px;border-radius:11px;font:inherit;font-size:13.5px;font-weight:600;
+  cursor:pointer;transition:transform .16s,background .16s,box-shadow .16s,filter .16s;
+  display:inline-flex;align-items:center;gap:7px;justify-content:center;
+  white-space:nowrap;
+}
+.btn:hover{background:var(--panel-3);transform:translateY(-1px)}
+.btn:active{transform:translateY(0)}
+.btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
+.btn-primary{
+  background:linear-gradient(135deg,var(--accent),var(--accent-2));
+  border-color:transparent;color:#fff;
+  box-shadow:0 12px 26px -14px rgba(47,214,165,.95);
+}
+.btn-primary:hover{filter:brightness(1.07)}
+.btn-block{width:100%}
+.btn-sm{padding:7px 12px;font-size:12.5px;border-radius:9px}
+.btn-icon{padding:0;width:44px;flex-shrink:0}
+.btn-ghost{background:transparent;border-color:var(--border)}
+.btn-danger{color:var(--danger);border-color:color-mix(in srgb,var(--danger) 40%,var(--border))}
+
+details.prefs{
+  border:1px solid var(--border);border-radius:12px;background:var(--panel-2);
+  padding:0 12px;
+}
+details.prefs summary{
+  cursor:pointer;padding:10px 0;font-size:12.5px;font-weight:700;
+  color:var(--text-2);list-style:none;display:flex;justify-content:space-between;align-items:center;
+}
+details.prefs summary::-webkit-details-marker{display:none}
+details.prefs summary::after{content:'▾';color:var(--muted);transition:transform .2s}
+details.prefs[open] summary::after{transform:rotate(180deg)}
+.prefs-body{padding:2px 0 12px;display:flex;flex-direction:column;gap:12px}
+.slider-row label{
+  display:flex;justify-content:space-between;font-size:12px;color:var(--text-2);
+  margin-bottom:6px;font-weight:600;letter-spacing:0;text-transform:none;
+}
+.slider-row label b{color:var(--accent)}
+input[type=range]{
+  width:100%;-webkit-appearance:none;appearance:none;height:6px;border-radius:99px;
+  background:var(--panel-3);outline:none;cursor:pointer;
+}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;width:18px;height:18px;border-radius:50%;
+  background:linear-gradient(135deg,var(--accent),var(--accent-2));
+  cursor:pointer;border:2px solid var(--panel);box-shadow:0 2px 8px rgba(0,0,0,.35);
+}
+input[type=range]::-moz-range-thumb{
+  width:18px;height:18px;border-radius:50%;background:var(--accent);
+  cursor:pointer;border:2px solid var(--panel);
+}
+
+.status{
+  font-size:12.5px;border-radius:11px;padding:0;min-height:0;
+  transition:all .2s;overflow:hidden;
+}
+.status.show{padding:10px 12px;display:flex;align-items:flex-start;gap:8px}
+.status.loading{background:var(--panel-2);color:var(--text-2);border:1px solid var(--border)}
+.status.ok{background:rgba(47,214,165,.10);color:var(--accent);border:1px solid rgba(47,214,165,.28)}
+.status.error{background:rgba(255,107,107,.10);color:var(--danger);border:1px solid rgba(255,107,107,.3)}
+.status.warn{background:rgba(255,180,84,.10);color:var(--warn);border:1px solid rgba(255,180,84,.3)}
+
+.spinner{
+  width:14px;height:14px;border-radius:50%;flex-shrink:0;margin-top:2px;
+  border:2px solid color-mix(in srgb,currentColor 30%,transparent);
+  border-top-color:currentColor;animation:spin .7s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.quick{border-top:1px solid var(--border-soft);padding-top:12px}
+.quick-label{font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);font-weight:700}
+.quick-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{
+  border:1px solid var(--border);background:var(--panel-2);color:var(--text-2);
+  padding:5px 10px;border-radius:99px;font-size:11.5px;font-weight:600;cursor:pointer;
+  transition:.16s;font-family:inherit;
+}
+.chip:hover{background:var(--panel-3);color:var(--text);border-color:var(--accent)}
+
+/* ---------- Map ---------- */
+.map-wrap{
+  position:relative;border-radius:var(--radius);overflow:hidden;
+  border:1px solid var(--border);box-shadow:var(--shadow);
+  height:min(66vh,660px);background:var(--panel-2);
+}
+#map{position:absolute;inset:0}
+html[data-theme="dark"] .leaflet-tile-pane{filter:var(--tile-filter)}
+.leaflet-container{background:var(--panel-2);font-family:var(--font)}
+.leaflet-control-attribution{
+  background:color-mix(in srgb, var(--panel) 88%, transparent) !important;
+  color:var(--muted) !important;font-size:10.5px !important;border-radius:8px 0 0 0;
+}
+.leaflet-control-attribution a{color:var(--accent-2) !important}
+.leaflet-bar a{
+  background:var(--panel) !important;color:var(--text) !important;
+  border-color:var(--border) !important;
+}
+.leaflet-bar a:hover{background:var(--panel-3) !important}
+
+.map-hint{
+  position:absolute;left:12px;top:12px;z-index:600;
+  background:color-mix(in srgb, var(--panel) 92%, transparent);
+  border:1px solid var(--border);padding:7px 13px;border-radius:999px;
+  font-size:12px;color:var(--text-2);box-shadow:var(--shadow-sm);
+  backdrop-filter:blur(8px);max-width:calc(100% - 24px);
+}
+.map-hint.active{border-color:var(--accent);color:var(--accent)}
+
+.rm-pin{
+  width:30px;height:30px;border-radius:50% 50% 50% 7px;transform:rotate(-45deg);
+  display:grid;place-items:center;border:2px solid rgba(255,255,255,.4);
+  box-shadow:0 8px 18px -8px rgba(0,0,0,.85);
+}
+.rm-pin span{transform:rotate(45deg);font-weight:800;font-size:12.5px;line-height:1;display:block}
+.rm-pin.origin{background:linear-gradient(135deg,#2fd6a5,#0f9d76);color:#04150f}
+.rm-pin.dest{background:linear-gradient(135deg,#4d9fff,#2563eb);color:#fff}
+
+/* ---------- Route cards ---------- */
+.route-grid{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));
+  gap:14px;margin-top:16px;
+}
+.route-card{
+  background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:16px;
+  display:flex;flex-direction:column;gap:12px;transition:.2s;cursor:pointer;
+  position:relative;overflow:hidden;box-shadow:var(--shadow-sm);
+}
+.route-card:hover{transform:translateY(-3px);box-shadow:var(--shadow)}
+.route-card.selected{
+  border-color:var(--accent);
+  box-shadow:0 0 0 1px var(--accent), 0 14px 34px -18px rgba(47,214,165,.9);
+}
+.route-card.selected::before{
+  content:'';position:absolute;inset:0 0 auto 0;height:3px;
+  background:linear-gradient(90deg,var(--accent),var(--accent-2));
+}
+.rc-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.rc-tags{display:flex;gap:6px;flex-wrap:wrap}
+.rc-index{font-size:11px;color:var(--muted);font-weight:700;letter-spacing:.5px;text-transform:uppercase}
+.tag{font-size:10.5px;font-weight:800;padding:3px 9px;border-radius:99px;text-transform:uppercase;letter-spacing:.6px}
+.tag.fastest{background:rgba(47,214,165,.16);color:var(--accent)}
+.tag.shortest{background:rgba(77,159,255,.16);color:var(--accent-2)}
+.tag.balanced{background:rgba(255,180,84,.16);color:var(--warn)}
+.tag.alt{background:var(--panel-3);color:var(--muted)}
+
+.rc-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.rc-stats .k{display:block;font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;font-weight:700}
+.rc-stats .v{display:block;font-size:17px;font-weight:800;letter-spacing:-.4px;margin-top:2px}
+
+.rc-score{display:flex;align-items:center;gap:10px}
+.score-bar{height:6px;border-radius:99px;background:var(--panel-3);overflow:hidden;flex:1}
+.score-bar span{
+  display:block;height:100%;border-radius:99px;
+  background:linear-gradient(90deg,var(--accent),var(--accent-2));
+  transition:width .7s cubic-bezier(.2,.8,.2,1);
+}
+.score-val{font-size:13px;font-weight:800;color:var(--accent);font-variant-numeric:tabular-nums}
+.score-val small{color:var(--muted);font-weight:600;font-size:10px}
+
+.rc-parts{display:flex;gap:10px;font-size:11px;color:var(--muted);flex-wrap:wrap}
+.rc-parts b{color:var(--text-2);font-weight:700}
+.rc-actions{display:flex;gap:8px;margin-top:2px}
+.rc-actions .btn{flex:1}
+
+/* ---------- Tables ---------- */
+.table-wrap{overflow-x:auto;border-radius:14px;border:1px solid var(--border)}
+table.table{width:100%;border-collapse:collapse;font-size:13.5px;min-width:560px}
+table.table th{
+  text-align:left;padding:12px 14px;font-size:11px;text-transform:uppercase;
+  letter-spacing:.6px;color:var(--muted);background:var(--panel-2);
+  font-weight:800;border-bottom:1px solid var(--border);white-space:nowrap;
+}
+table.table td{padding:12px 14px;border-bottom:1px solid var(--border-soft);vertical-align:middle}
+table.table tr:last-child td{border-bottom:0}
+table.table tbody tr{transition:background .15s}
+table.table tbody tr:hover{background:var(--panel-2)}
+table.table tr.selected{background:rgba(47,214,165,.07)}
+
+/* ---------- Cards / grids ---------- */
+.grid-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.grid-4{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px}
+
+.stat-card{
+  background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:16px;
+  box-shadow:var(--shadow-sm);
+}
+.stat-card .k{font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);font-weight:800}
+.stat-card .v{font-size:24px;font-weight:800;letter-spacing:-.6px;margin-top:6px;font-variant-numeric:tabular-nums}
+.stat-card .sub{font-size:11.5px;color:var(--muted);margin-top:4px}
+
+.notice{
+  border-radius:14px;padding:14px 16px;font-size:13px;line-height:1.6;
+  border:1px solid rgba(255,180,84,.3);background:rgba(255,180,84,.08);color:var(--text-2);
+}
+.notice b{color:var(--warn)}
+.notice.info{border-color:var(--border);background:var(--panel-2)}
+.notice.info b{color:var(--accent-2)}
+
+/* ---------- Weather ---------- */
+.weather-card{
+  background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:18px;
+  box-shadow:var(--shadow-sm);display:flex;flex-direction:column;gap:14px;
+}
+.wc-head{display:flex;align-items:center;gap:12px}
+.wc-glyph{font-size:38px;line-height:1}
+.wc-head h3{font-size:15px}
+.wc-head p{font-size:11.5px;color:var(--muted)}
+.wc-temp{font-size:40px;font-weight:800;letter-spacing:-2px;line-height:1}
+.wc-desc{font-size:13px;color:var(--text-2);margin-top:-6px}
+.wc-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.wc-grid div{background:var(--panel-2);border-radius:10px;padding:9px 11px}
+.wc-grid span{display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);font-weight:700}
+.wc-grid b{display:block;font-size:14px;margin-top:2px}
+.wc-time{font-size:11px;color:var(--muted);border-top:1px solid var(--border-soft);padding-top:10px}
+
+/* ---------- Charts ---------- */
+.chart{width:100%;height:auto;display:block;overflow:visible}
+.chart-card{
+  background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:16px;
+  box-shadow:var(--shadow-sm);
+}
+.chart-card h3{font-size:14px;margin-bottom:2px}
+.chart-card .sub{font-size:11.5px;color:var(--muted);margin-bottom:12px}
+
+/* ---------- Self-check ---------- */
+.sc-row{
+  display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:11px;
+  background:var(--panel-2);border:1px solid var(--border);font-size:13px;margin-bottom:8px;
+}
+.sc-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0;background:var(--muted)}
+.sc-row.ok .sc-dot{background:var(--ok);box-shadow:0 0 0 4px rgba(47,214,165,.15)}
+.sc-row.fail .sc-dot{background:var(--danger);box-shadow:0 0 0 4px rgba(255,107,107,.15)}
+.sc-name{font-weight:700;flex-shrink:0}
+.sc-detail{margin-left:auto;color:var(--muted);font-size:12px;text-align:right}
+
+/* ---------- Empty state ---------- */
+.empty{
+  text-align:center;padding:38px 20px;color:var(--muted);font-size:13.5px;
+  border:1px dashed var(--border);border-radius:14px;background:var(--panel-2);
+}
+.empty b{display:block;color:var(--text-2);font-size:15px;margin-bottom:6px}
+
+/* ---------- Toast ---------- */
+.toast{
+  position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);
+  background:var(--panel);border:1px solid var(--border);color:var(--text);
+  padding:12px 18px;border-radius:12px;font-size:13.5px;font-weight:600;
+  box-shadow:var(--shadow);z-index:3000;opacity:0;pointer-events:none;
+  transition:opacity .25s,transform .25s;max-width:min(92vw,520px);text-align:center;
+}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.toast.warn{border-color:rgba(255,180,84,.5);color:var(--warn)}
+.toast.error{border-color:rgba(255,107,107,.5);color:var(--danger)}
+
+/* ---------- Prose ---------- */
+.prose{font-size:14px;line-height:1.75;color:var(--text-2);max-width:82ch}
+.prose h3{color:var(--text);font-size:15px;margin:22px 0 8px}
+.prose h3:first-child{margin-top:0}
+.prose ul{margin:8px 0;padding-left:20px}
+.prose li{margin-bottom:6px}
+.prose code{
+  background:var(--panel-3);padding:2px 6px;border-radius:6px;
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;color:var(--accent)
+}
+
+/* ---------- Footer ---------- */
+footer{
+  border-top:1px solid var(--border);padding:22px;text-align:center;
+  font-size:12px;color:var(--muted);position:relative;z-index:1;
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width:1100px){
+  .planner-grid{grid-template-columns:1fr}
+  .sidebar{position:static}
+  .map-wrap{height:min(58vh,520px)}
+}
+@media (max-width:760px){
+  .topbar{flex-wrap:wrap;gap:10px;padding:10px 14px}
+  .brand .tagline{display:none}
+  .tabs{order:3;width:100%;justify-content:flex-start;padding:2px 0}
+  main{padding:14px 14px 48px}
+  .map-wrap{height:56vh;min-height:340px}
+  .route-grid{grid-template-columns:1fr}
+  .wc-temp{font-size:34px}
+  .stat-card .v{font-size:20px}
+}
+@media (max-width:420px){
+  .brand h1{font-size:14px}
+  .tab{padding:7px 11px;font-size:12.5px}
+  .rc-stats .v{font-size:15px}
+  .map-wrap{height:50vh;min-height:300px}
+}
+</style>
+</head>
+
+<body>
+
+<!-- ============================ TOP BAR ============================ -->
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark">RM</div>
+    <div>
+      <h1>RouteMind <span>NCR</span></h1>
+      <p class="tagline">Navigate Smarter. Predict Better. Travel Efficiently.</p>
+    </div>
+  </div>
+
+  <nav class="tabs" id="tabs" aria-label="Main navigation">
+    <button class="tab active" data-view="planner">Planner</button>
+    <button class="tab" data-view="compare">Compare</button>
+    <button class="tab" data-view="traffic">Traffic</button>
+    <button class="tab" data-view="weather">Weather</button>
+    <button class="tab" data-view="cost">Cost</button>
+    <button class="tab" data-view="history">History</button>
+    <button class="tab" data-view="about">About</button>
+  </nav>
+
+  <button class="icon-btn" id="themeToggle" title="Toggle light / dark theme" aria-label="Toggle theme">🌙</button>
+</header>
+
+<main>
+
+  <!-- ============================ PLANNER ============================ -->
+  <section class="view active" id="view-planner">
+    <div class="planner-grid">
+
+      <!-- Sidebar -->
+      <aside class="panel sidebar">
+        <div class="side-head">
+          <h2>Plan a journey</h2>
+          <p>Delhi · Faridabad · Noida · Gurugram · Ghaziabad</p>
+        </div>
+
+        <div class="field">
+          <label for="originSelect">Origin</label>
+          <div class="loc-row">
+            <select id="originSelect" class="select"></select>
+            <button class="btn btn-icon" id="pickOriginBtn" title="Pick origin on the map" aria-label="Pick origin on the map">📍</button>
+          </div>
+          <div class="loc-meta" id="originMeta">Not set</div>
+        </div>
+
+        <div class="swap-row">
+          <button class="btn btn-sm btn-ghost" id="swapBtn" title="Swap origin and destination">⇅ Swap</button>
+        </div>
+
+        <div class="field">
+          <label for="destSelect">Destination</label>
+          <div class="loc-row">
+            <select id="destSelect" class="select"></select>
+            <button class="btn btn-icon" id="pickDestBtn" title="Pick destination on the map" aria-label="Pick destination on the map">📍</button>
+          </div>
+          <div class="loc-meta" id="destMeta">Not set</div>
+        </div>
+
+        <div class="field">
+          <label for="departTime">Departure time (heuristic input)</label>
+          <input type="time" id="departTime" class="select" />
+        </div>
+
+        <details class="prefs">
+          <summary>Ranking preferences</summary>
+          <div class="prefs-body">
+            <div class="slider-row">
+              <label for="wTime">Time weight <b id="wTimeVal">5</b></label>
+              <input type="range" id="wTime" min="0" max="10" step="1" value="5" />
+            </div>
+            <div class="slider-row">
+              <label for="wDistance">Distance weight <b id="wDistanceVal">3</b></label>
+              <input type="range" id="wDistance" min="0" max="10" step="1" value="3" />
+            </div>
+            <div class="slider-row">
+              <label for="wCost">Cost weight <b id="wCostVal">2</b></label>
+              <input type="range" id="wCost" min="0" max="10" step="1" value="2" />
+            </div>
+            <p class="small muted">These weights change the route score on the right. They do not change OSRM’s routes.</p>
+          </div>
+        </details>
+
+        <button class="btn btn-primary btn-block" id="planBtn">Plan route</button>
+
+        <div class="status" id="planStatus"></div>
+
+        <div class="quick">
+          <span class="quick-label">Quick routes</span>
+          <div class="quick-chips" id="quickChips"></div>
+        </div>
+      </aside>
+
+      <!-- Map -->
+      <div class="map-wrap">
+        <div id="map"></div>
+        <div class="map-hint" id="mapHint">Tip: click the map to pin a location</div>
+      </div>
+    </div>
+
+    <div class="section-title">
+      <h2>Route options</h2>
+      <p>All routes come directly from the OSRM routing service — none are generated locally.</p>
+    </div>
+    <div id="routeCards"></div>
+  </section>
+
+  <!-- ============================ COMPARE ============================ -->
+  <section class="view" id="view-compare">
+    <div class="section-title">
+      <h2>Route comparison</h2>
+      <p>Every metric below is derived from the OSRM response and your current cost assumptions.</p>
+    </div>
+    <div id="compareContent"></div>
+  </section>
+
+  <!-- ============================ TRAFFIC ============================ -->
+  <section class="view" id="view-traffic">
+    <div class="section-title">
+      <h2>Traffic intelligence</h2>
+      <p>Honest estimates only — no simulated live traffic.</p>
+    </div>
+    <div id="trafficContent"></div>
+  </section>
+
+  <!-- ============================ WEATHER ============================ -->
+  <section class="view" id="view-weather">
+    <div class="section-title">
+      <h2>Weather</h2>
+      <p>Live conditions and hourly outlook from Open-Meteo for your selected locations.</p>
+    </div>
+    <div id="weatherContent"></div>
+  </section>
+
+  <!-- ============================ COST ============================ -->
+  <section class="view" id="view-cost">
+    <div class="section-title">
+      <h2>Cost calculator</h2>
+      <p>Approximate journey cost based on your own assumptions. No toll data is invented.</p>
+    </div>
+    <div id="costContent"></div>
+  </section>
+
+  <!-- ============================ HISTORY ============================ -->
+  <section class="view" id="view-history">
+    <div class="section-title">
+      <h2>Journey history</h2>
+      <p>Stored only in this browser via localStorage — it is not synced to any cloud.</p>
+    </div>
+    <div id="historyContent"></div>
+  </section>
+
+  <!-- ============================ ABOUT ============================ -->
+  <section class="view" id="view-about">
+    <div class="section-title">
+      <h2>About &amp; methodology</h2>
+      <p>What this app does, what it does not do, and how to verify it.</p>
+    </div>
+    <div id="aboutContent"></div>
+  </section>
+
+</main>
+
+<footer>
+  RouteMind NCR · Static browser-only build · Map data © OpenStreetMap contributors · Routing by OSRM · Weather by Open-Meteo
+</footer>
+
+<!-- ============================ LIBRARIES ============================ -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+<script>
+/* ============================================================
+   RouteMind NCR — Application
+   Single-file, browser-only, no build tools.
+   ============================================================ */
+(function () {
+  'use strict';
+
+  /* ----------------------------------------------------------
+     CONFIG
+     ---------------------------------------------------------- */
+  const CONFIG = {
+    OSRM_BASE: 'https://router.project-osrm.org/route/v1/driving',
+    METEO_BASE: 'https://api.open-meteo.com/v1/forecast',
+    TILE_URL: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    TILE_ATTR: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors',
+    MIN_OSRM_GAP_MS: 1300,
+    REQUEST_TIMEOUT_MS: 20000,
+    STORAGE_KEY: 'routemind.ncr.v1',
+    MAX_HISTORY: 200
+  };
+
+  /* ----------------------------------------------------------
+     CURATED NCR LOCATION PRESETS
+     ---------------------------------------------------------- */
+  const PRESETS = [
+    { id: 'cp',            name: 'Connaught Place, New Delhi',      lat: 28.6315, lng: 77.2167 },
+    { id: 'india-gate',    name: 'India Gate, New Delhi',           lat: 28.6129, lng: 77.2295 },
+    { id: 'ndls',          name: 'New Delhi Railway Station',       lat: 28.6420, lng: 77.2197 },
+    { id: 'airport',       name: 'IGI Airport T3, Delhi',           lat: 28.5562, lng: 77.1000 },
+    { id: 'chandni',       name: 'Chandni Chowk, Delhi',            lat: 28.6506, lng: 77.2303 },
+    { id: 'karolbagh',     name: 'Karol Bagh, Delhi',               lat: 28.6519, lng: 77.1909 },
+    { id: 'rohini',        name: 'Rohini, Delhi',                   lat: 28.7495, lng: 77.0565 },
+    { id: 'pitampura',     name: 'Pitampura, Delhi',                lat: 28.6960, lng: 77.1310 },
+    { id: 'dwarka21',      name: 'Dwarka Sector 21, Delhi',         lat: 28.5520, lng: 77.0580 },
+    { id: 'saket',         name: 'Saket, Delhi',                    lat: 28.5245, lng: 77.2066 },
+    { id: 'hauzkhas',      name: 'Hauz Khas, Delhi',                lat: 28.5494, lng: 77.2001 },
+    { id: 'lajpat',        name: 'Lajpat Nagar, Delhi',             lat: 28.5677, lng: 77.2433 },
+    { id: 'du',            name: 'North Campus (DU), Delhi',        lat: 28.6889, lng: 77.2090 },
+    { id: 'cyber',         name: 'Cyber City, Gurugram',            lat: 28.4950, lng: 77.0895 },
+    { id: 'mgroad',        name: 'MG Road Metro, Gurugram',         lat: 28.4795, lng: 77.0725 },
+    { id: 'manesar',       name: 'Manesar, Haryana',                lat: 28.3590, lng: 76.9370 },
+    { id: 'noida18',       name: 'Sector 18, Noida',                lat: 28.5706, lng: 77.3260 },
+    { id: 'noida62',       name: 'Sector 62, Noida',                lat: 28.6270, lng: 77.3720 },
+    { id: 'pari',          name: 'Pari Chowk, Greater Noida',       lat: 28.4744, lng: 77.5040 },
+    { id: 'indirapuram',   name: 'Indirapuram, Ghaziabad',          lat: 28.6430, lng: 77.3760 },
+    { id: 'vaishali',      name: 'Vaishali, Ghaziabad',             lat: 28.6470, lng: 77.3400 },
+    { id: 'nit',           name: 'NIT Faridabad',                   lat: 28.3870, lng: 77.3050 },
+    { id: 'ballabgarh',    name: 'Ballabgarh, Faridabad',           lat: 28.3400, lng: 77.3160 },
+    { id: 'oldfaridabad',  name: 'Old Faridabad',                   lat: 28.4089, lng: 77.3178 }
+  ];
+
+  const QUICK_ROUTES = [
+    { label: 'Airport → Cyber City',   from: 'airport', to: 'cyber' },
+    { label: 'CP → Sector 18 Noida',   from: 'cp',      to: 'noida18' },
+    { label: 'Sector 62 → CP',         from: 'noida62', to: 'cp' },
+    { label: 'Faridabad → Gurugram',   from: 'nit',     to: 'cyber' }
+  ];
+
+  /* ----------------------------------------------------------
+     TRAFFIC HEURISTIC PROFILE (illustrative, NOT live data)
+     ---------------------------------------------------------- */
+  const CONGESTION_CURVE = [
+    0.85, 0.82, 0.80, 0.80, 0.84, 0.92,
+    1.02, 1.18, 1.32, 1.36, 1.22, 1.12,
+    1.10, 1.12, 1.10, 1.14, 1.24, 1.36,
+    1.42, 1.36, 1.22, 1.10, 0.98, 0.90
+  ];
+
+  const WMO = {
+    0:  ['Clear sky', '☀️'],
+    1:  ['Mainly clear', '🌤️'],
+    2:  ['Partly cloudy', '⛅'],
+    3:  ['Overcast', '☁️'],
+    45: ['Fog', '🌫️'],
+    48: ['Depositing rime fog', '🌫️'],
+    51: ['Light drizzle', '🌦️'],
+    53: ['Moderate drizzle', '🌦️'],
+    55: ['Dense drizzle', '🌦️'],
+    56: ['Light freezing drizzle', '🌧️'],
+    57: ['Dense freezing drizzle', '🌧️'],
+    61: ['Slight rain', '🌦️'],
+    63: ['Moderate rain', '🌧️'],
+    65: ['Heavy rain', '🌧️'],
+    66: ['Light freezing rain', '🌧️'],
+    67: ['Heavy freezing rain', '🌧️'],
+    71: ['Slight snow', '🌨️'],
+    73: ['Moderate snow', '🌨️'],
+    75: ['Heavy snow', '❄️'],
+    77: ['Snow grains', '❄️'],
+    80: ['Slight rain showers', '🌦️'],
+    81: ['Moderate rain showers', '🌧️'],
+    82: ['Violent rain showers', '⛈️'],
+    85: ['Slight snow showers', '🌨️'],
+    86: ['Heavy snow showers', '❄️'],
+    95: ['Thunderstorm', '⛈️'],
+    96: ['Thunderstorm with slight hail', '⛈️'],
+    99: ['Thunderstorm with heavy hail', '⛈️']
+  };
+
+  /* ----------------------------------------------------------
+     STATE
+     ---------------------------------------------------------- */
+  const DEFAULT_PREFS = {
+    fuelEfficiency: 15,
+    fuelPrice: 96.72,
+    tollEnabled: false,
+    tollAmount: 0,
+    passengers: 1,
+    wTime: 5,
+    wDistance: 3,
+    wCost: 2
+  };
+
+  const state = {
+    origin: null,
+    dest: null,
+    routes: [],
+    selectedId: null,
+    prefs: Object.assign({}, DEFAULT_PREFS),
+    history: [],
+    theme: 'dark',
+    departHour: new Date().getHours(),
+    pickMode: null
+  };
+
+  /* ----------------------------------------------------------
+     HELPERS
+     ---------------------------------------------------------- */
+  const $  = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => Array.prototype.slice.call((r || document).querySelectorAll(s));
+  const sleep = ms => new Promise(res => setTimeout(res, ms));
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const round5 = v => Math.round(v * 1e5) / 1e5;
+
+  function fmtKm(m) {
+    if (m == null || !isFinite(m)) return '—';
+    const km = m / 1000;
+    return (km < 10 ? km.toFixed(2) : km.toFixed(1)) + ' km';
+  }
+  function fmtMin(s) {
+    if (s == null || !isFinite(s)) return '—';
+    const m = Math.round(s / 60);
+    if (m < 60) return m + ' min';
+    const h = Math.floor(m / 60), r = m % 60;
+    return h + ' h' + (r ? ' ' + r + ' min' : '');
+  }
+  function fmtMoney(n) {
+    if (n == null || !isFinite(n)) return '—';
+    return '₹' + Math.round(n).toLocaleString('en-IN');
+  }
+  function fmtDateTime(ts) {
+    const d = new Date(ts);
+    return d.toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
+  }
+  function haversineM(a, b) {
+    const R = 6371000;
+    const dLat = (b.lat - a.lat) * Math.PI / 180;
+    const dLng = (b.lng - a.lng) * Math.PI / 180;
+    const la1 = a.lat * Math.PI / 180, la2 = b.lat * Math.PI / 180;
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(la1) * Math.cos(la2) * Math.sin(dLng / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(h));
+  }
+
+  function toast(msg, kind) {
+    const t = document.createElement('div');
+    t.className = 'toast' + (kind ? ' ' + kind : '');
+    t.textContent = msg;
+    document.body.appendChild(t);
+    requestAnimationFrame(() => t.classList.add('show'));
+    setTimeout(() => {
+      t.classList.remove('show');
+      setTimeout(() => t.remove(), 320);
+    }, 3400);
+  }
+
+  /* ----------------------------------------------------------
+     PERSISTENCE
+     ---------------------------------------------------------- */
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(CONFIG.STORAGE_KEY);
+      if (!raw) return;
+      const d = JSON.parse(raw);
+      if (!d || typeof d !== 'object') return;
+      if (d.prefs && typeof d.prefs === 'object') Object.assign(state.prefs, d.prefs);
+      if (Array.isArray(d.history)) state.history = d.history;
+      if (d.theme === 'light' || d.theme === 'dark') state.theme = d.theme;
+      if (d.origin && typeof d.origin.lat === 'number') state.origin = d.origin;
+      if (d.dest && typeof d.dest.lat === 'number') state.dest = d.dest;
+    } catch (e) {
+      console.warn('RouteMind: could not read saved state —', e);
+    }
+  }
+
+  function saveState() {
+    try {
+      localStorage.setItem(CONFIG.STORAGE_KEY, JSON.stringify({
+        prefs: state.prefs,
+        history: state.history,
+        theme: state.theme,
+        origin: state.origin,
+        dest: state.dest
+      }));
+    } catch (e) { /* storage may be full or blocked */ }
+  }
+
+  /* ----------------------------------------------------------
+     THEME
+     ---------------------------------------------------------- */
+  function applyTheme(theme) {
+    state.theme = theme;
+    document.documentElement.setAttribute('data-theme', theme);
+    const btn = $('#themeToggle');
+    if (btn) {
+      btn.textContent = theme === 'dark' ? '🌙' : '☀️';
+      btn.title = theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme';
+    }
+  }
+
+  /* ----------------------------------------------------------
+     MAP
+     ---------------------------------------------------------- */
+  let map = null;
+  let tileLayer = null;
+  let tilesLoaded = false;
+  let originMarker = null;
+  let destMarker = null;
+  let routeLayers = [];
+
+  function pinIcon(kind, label) {
+    return L.divIcon({
+      className: '',
+      html: '<div class="rm-pin ' + kind + '"><span>' + esc(label) + '</span></div>',
+      iconSize: [30, 38],
+      iconAnchor: [15, 34],
+      popupAnchor: [0, -32]
+    });
+  }
+
+  function initMap() {
+    if (typeof L === 'undefined') {
+      $('#map').innerHTML = '<div class="empty" style="position:absolute;inset:0;display:grid;place-items:center;border:0;border-radius:0"><div><b>Map library failed to load</b>Check your internet connection and reload the page.</div></div>';
+      return;
+    }
+
+    map = L.map('map', {
+      zoomControl: true,
+      preferCanvas: true,
+      minZoom: 8,
+      maxZoom: 19
+    }).setView([28.6139, 77.2090], 11);
+
+    tileLayer = L.tileLayer(CONFIG.TILE_URL, {
+      maxZoom: 19,
+      attribution: CONFIG.TILE_ATTR,
+      crossOrigin: true,
+      detectRetina: false
+    }).addTo(map);
+
+    tileLayer.on('load', function () { tilesLoaded = true; });
+
+    L.control.scale({ imperial: false, position: 'bottomright' }).addTo(map);
+
+    map.on('click', onMapClick);
+
+    setTimeout(function () { if (map) map.invalidateSize(); }, 200);
+  }
+
+  function onMapClick(e) {
+    if (!state.pickMode) return;
+    const lat = round5(e.latlng.lat);
+    const lng = round5(e.latlng.lng);
+    const which = state.pickMode === 'origin' ? 'origin' : 'dest';
+    state.pickMode = null;
+    updatePickUI();
+    setLocation(which, {
+      name: 'Pinned ' + (which === 'origin' ? 'origin' : 'destination') + ' (' + lat.toFixed(4) + ', ' + lng.toFixed(4) + ')',
+      lat: lat,
+      lng: lng
+    });
+    toast('Location pinned from map click.');
+  }
+
+  function updatePickUI() {
+    const hint = $('#mapHint');
+    const po = $('#pickOriginBtn');
+    const pd = $('#pickDestBtn');
+    if (!hint) return;
+    if (state.pickMode === 'origin') {
+      hint.textContent = 'Click the map to set your ORIGIN';
+      hint.classList.add('active');
+    } else if (state.pickMode === 'dest') {
+      hint.textContent = 'Click the map to set your DESTINATION';
+      hint.classList.add('active');
+    } else {
+      hint.textContent = 'Tip: click the map to pin a location';
+      hint.classList.remove('active');
+    }
+    if (po) po.style.borderColor = state.pickMode === 'origin' ? 'var(--accent)' : '';
+    if (pd) pd.style.borderColor = state.pickMode === 'dest' ? 'var(--accent)' : '';
+  }
+
+  function updateMarkers() {
+    if (!map) return;
+
+    if (originMarker) { map.removeLayer(originMarker); originMarker = null; }
+    if (destMarker)   { map.removeLayer(destMarker);   destMarker = null; }
+
+    if (state.origin) {
+      originMarker = L.marker([state.origin.lat, state.origin.lng], {
+        icon: pinIcon('origin', 'A'),
+        draggable: true,
+        zIndexOffset: 500
+      }).addTo(map);
+      originMarker.on('dragend', function (e) {
+        const ll = e.target.getLatLng();
+        setLocation('origin', {
+          name: 'Pinned origin (' + ll.lat.toFixed(4) + ', ' + ll.lng.toFixed(4) + ')',
+          lat: round5(ll.lat),
+          lng: round5(ll.lng)
+        });
+      });
+    }
+
+    if (state.dest) {
+      destMarker = L.marker([state.dest.lat, state.dest.lng], {
+        icon: pinIcon('dest', 'B'),
+        draggable: true,
+        zIndexOffset: 600
+      }).addTo(map);
+      destMarker.on('dragend', function (e) {
+        const ll = e.target.getLatLng();
+        setLocation('dest', {
+          name: 'Pinned destination (' + ll.lat.toFixed(4) + ', ' + ll.lng.toFixed(4) + ')',
+          lat: round5(ll.lat),
+          lng: round5(ll.lng)
+        });
+      });
+    }
+  }
+
+  function clearPolylines() {
+    if (!map) return;
+    routeLayers.forEach(function (l) {
+      try { map.removeLayer(l); } catch (e) {}
+    });
+    routeLayers = [];
+  }
+
+  function drawRoutes() {
+    if (!map) return;
+    clearPolylines();
+    if (!state.routes.length) return;
+
+    const ordered = state.routes.slice().sort(function (a, b) {
+      const av = a.id === state.selectedId ? 1 : 0;
+      const bv = b.id === state.selectedId ? 1 : 0;
+      return av - bv;
+    });
+
+    ordered.forEach(function (r) {
+      const sel = r.id === state.selectedId;
+      const poly = L.polyline(r.geometry, {
+        color: sel ? '#2fd6a5' : '#4d9fff',
+        weight: sel ? 6 : 4,
+        opacity: sel ? 0.95 : 0.40,
+        dashArray: sel ? null : '6 9',
+        lineCap: 'round',
+        lineJoin: 'round'
+      }).addTo(map);
+      poly.on('click', function (ev) {
+        if (ev && ev.originalEvent) L.DomEvent.stopPropagation(ev.originalEvent);
+        selectRoute(r.id);
+      });
+      routeLayers.push(poly);
+    });
+
+    fitToSelected();
+  }
+
+  function fitToSelected() {
+    if (!map) return;
+    const r = state.routes.find(function (x) { return x.id === state.selectedId; }) || state.routes[0];
+    if (!r || !r.geometry || !r.geometry.length) return;
+
+    const bounds = L.latLngBounds(r.geometry);
+    if (state.origin) bounds.extend([state.origin.lat, state.origin.lng]);
+    if (state.dest)   bounds.extend([state.dest.lat, state.dest.lng]);
+
+    map.fitBounds(bounds, { padding: [44, 44], maxZoom: 15 });
+  }
+
+  /* ----------------------------------------------------------
+     LOCATION MANAGEMENT
+     ---------------------------------------------------------- */
+  function buildPresetSelects() {
+    const opts = ['<option value="">— Choose a location —</option>']
+      .concat(PRESETS.map(function (p) {
+        return '<option value="' + p.id + '">' + esc(p.name) + '</option>';
+      })).join('');
+
+    $('#originSelect').innerHTML = opts;
+    $('#destSelect').innerHTML = opts;
+
+    syncSelects();
+  }
+
+  function syncSelects() {
+    const os = $('#originSelect');
+    const ds = $('#destSelect');
+    if (!os || !ds) return;
+
+    const matchPreset = function (loc) {
+      if (!loc) return '';
+      const p = PRESETS.find(function (x) {
+        return Math.abs(x.lat - loc.lat) < 1e-4 && Math.abs(x.lng - loc.lng) < 1e-4;
+      });
+      return p ? p.id : '';
+    };
+
+    os.value = matchPreset(state.origin);
+    ds.value = matchPreset(state.dest);
+  }
+
+  function updateLocationReadouts() {
+    const om = $('#originMeta');
+    const dm = $('#destMeta');
+    if (om) om.textContent = state.origin
+      ? state.origin.name + ' · ' + state.origin.lat.toFixed(4) + ', ' + state.origin.lng.toFixed(4)
+      : 'Not set';
+    if (dm) dm.textContent = state.dest
+      ? state.dest.name + ' · ' + state.dest.lat.toFixed(4) + ', ' + state.dest.lng.toFixed(4)
+      : 'Not set';
+  }
+
+  function setLocation(which, loc) {
+    state[which] = loc;
+    state.routes = [];
+    state.selectedId = null;
+    clearPolylines();
+    updateMarkers();
+    updateLocationReadouts();
+    syncSelects();
+    renderRoutes();
+    renderCompare();
+    renderTraffic();
+    renderCost();
+    saveState();
+    scheduleAutoPlan();
+  }
+
+  /* ----------------------------------------------------------
+     ROUTING (OSRM)
+     ---------------------------------------------------------- */
+  const routeCache = new Map();
+  let lastOsrmAt = 0;
+  let planning = false;
+  let autoPlanTimer = null;
+
+  function cacheKey() {
+    if (!state.origin || !state.dest) return null;
+    return [
+      state.origin.lat.toFixed(5), state.origin.lng.toFixed(5),
+      state.dest.lat.toFixed(5), state.dest.lng.toFixed(5)
+    ].join('|');
+  }
+
+  async function osrmFetch(url) {
+    const now = Date.now();
+    const wait = Math.max(0, CONFIG.MIN_OSRM_GAP_MS - (now - lastOsrmAt));
+    if (wait) await sleep(wait);
+    lastOsrmAt = Date.now();
+
+    const ctrl = new AbortController();
+    const timer = setTimeout(function () { ctrl.abort(); }, CONFIG.REQUEST_TIMEOUT_MS);
+
+    try {
+      const res = await fetch(url, {
+        signal: ctrl.signal,
+        headers: { 'Accept': 'application/json' }
+      });
+      if (!res.ok) throw new Error('Routing service responded with HTTP ' + res.status);
+      return await res.json();
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  function describeError(err) {
+    if (!err) return 'Unknown error while contacting the routing service.';
+    if (err.name === 'AbortError') return 'The routing request timed out. The OSRM demo server may be busy — try again in a moment.';
+    if (err instanceof TypeError) return 'Network or CORS error. Check your internet connection, ad-blockers or browser extensions, then retry.';
+    return err.message || 'Could not reach the routing service.';
+  }
+
+  function normaliseRoutes(osrmRoutes) {
+    return osrmRoutes.map(function (r, i) {
+      const coords = (r.geometry && r.geometry.coordinates ? r.geometry.coordinates : [])
+        .map(function (c) { return [c[1], c[0]]; });
+      return {
+        id: 'r' + i,
+        distance: r.distance,
+        duration: r.duration,
+        geometry: coords,
+        source: 'OSRM'
+      };
+    }).filter(function (r) { return r.geometry.length > 1; });
+  }
+
+  function tripCost(route, prefs) {
+    const km = route.distance / 1000;
+    const eff = Math.max(Number(prefs.fuelEfficiency) || 0, 0.1);
+    const litres = km / eff;
+    let cost = litres * (Number(prefs.fuelPrice) || 0);
+    if (prefs.tollEnabled) cost += Math.max(Number(prefs.tollAmount) || 0, 0);
+    return cost;
+  }
+
+  function scoreRoutes() {
+    const routes = state.routes;
+    if (!routes.length) return;
+
+    const kms   = routes.map(function (r) { return r.distance / 1000; });
+    const mins  = routes.map(function (r) { return r.duration / 60; });
+    const costs = routes.map(function (r) { return tripCost(r, state.prefs); });
+
+    const norm = function (arr) {
+      const mn = Math.min.apply(null, arr);
+      const mx = Math.max.apply(null, arr);
+      return arr.map(function (v) { return mx === mn ? 0 : (v - mn) / (mx - mn); });
+    };
+
+    const nT = norm(mins), nD = norm(kms), nC = norm(costs);
+
+    const W = {
+      time: Number(state.prefs.wTime) || 0,
+      dist: Number(state.prefs.wDistance) || 0,
+      cost: Number(state.prefs.wCost) || 0
+    };
+    const total = W.time + W.dist + W.cost || 1;
+
+    routes.forEach(function (r, i) {
+      r.kms = kms[i];
+      r.mins = mins[i];
+      r.cost = costs[i];
+      const s = (W.time * (1 - nT[i]) + W.dist * (1 - nD[i]) + W.cost * (1 - nC[i])) / total;
+      r.score = Math.round(s * 100);
+      r.parts = {
+        time: Math.round((1 - nT[i]) * 100),
+        dist: Math.round((1 - nD[i]) * 100),
+        cost: Math.round((1 - nC[i]) * 100)
+      };
+      r.tags = [];
+    });
+
+    if (routes.length === 1) {
+      routes[0].tags = ['Only route'];
+      return;
+    }
+
+    const fastest  = routes.reduce(function (a, b) { return b.duration < a.duration ? b : a; }, routes[0]);
+    const shortest = routes.reduce(function (a, b) { return b.distance < a.distance ? b : a; }, routes[0]);
+    const balanced = routes.reduce(function (a, b) { return b.score > a.score ? b : a; }, routes[0]);
+
+    if (fastest.tags.indexOf('Fastest') === -1) fastest.tags.push('Fastest');
+    if (shortest.tags.indexOf('Shortest') === -1) shortest.tags.push('Shortest');
+    if (balanced.tags.indexOf('Balanced') === -1) balanced.tags.push('Balanced');
+
+    routes.forEach(function (r) {
+      if (!r.tags.length) r.tags.push('Alternative');
+    });
+  }
+
+  function applyRoutes(routes) {
+    state.routes = routes;
+    scoreRoutes();
+
+    const stillValid = state.routes.some(function (r) { return r.id === state.selectedId; });
+    if (!stillValid) {
+      const balanced = state.routes.reduce(function (a, b) { return b.score > a.score ? b : a; }, state.routes[0]);
+      state.selectedId = balanced ? balanced.id : null;
+    }
+
+    drawRoutes();
+    renderRoutes();
+    renderCompare();
+    renderTraffic();
+    renderCost();
+  }
+
+  function setPlanStatus(kind, message, busy) {
+    const el = $('#planStatus');
+    if (!el) return;
+    if (!kind) { el.className = 'status'; el.innerHTML = ''; return; }
+    el.className = 'status show ' + kind;
+    el.innerHTML = (busy ? '<span class="spinner"></span>' : '') + '<span>' + esc(message) + '</span>';
+  }
+
+  function setPlanButton(busy) {
+    const b = $('#planBtn');
+    if (!b) return;
+    b.disabled = busy;
+    b.textContent = busy ? 'Planning…' : 'Plan route';
+  }
+
+  function scheduleAutoPlan() {
+    if (autoPlanTimer) clearTimeout(autoPlanTimer);
+    if (!state.origin || !state.dest) return;
+    autoPlanTimer = setTimeout(function () {
+      autoPlanTimer = null;
+      const key = cacheKey();
+      if (!key) return;
+      if (routeCache.has(key)) {
+        applyRoutes(routeCache.get(key));
+        setPlanStatus('ok', 'Route loaded from local session cache.');
+        return;
+      }
+      planRoute();
+    }, 480);
+  }
+
+  async function planRoute() {
+    if (planning) return;
+
+    if (!state.origin || !state.dest) {
+      toast('Set both an origin and a destination first.', 'warn');
+      setPlanStatus('warn', 'Set both an origin and a destination before planning.');
+      return;
+    }
+
+    const straight = haversineM(state.origin, state.dest);
+    if (straight < 150) {
+      toast('Origin and destination are too close to route.', 'warn');
+      setPlanStatus('warn', 'Origin and destination are less than 150 m apart — pick two distinct locations.');
+      return;
+    }
+
+    const key = cacheKey();
+    if (routeCache.has(key)) {
+      applyRoutes(routeCache.get(key));
+      setPlanStatus('ok', 'Route loaded from local session cache.');
+      return;
+    }
+
+    planning = true;
+    setPlanButton(true);
+    setPlanStatus('loading', 'Contacting the OSRM routing service…', true);
+
+    const base =
+      CONFIG.OSRM_BASE + '/' +
+      state.origin.lng.toFixed(6) + ',' + state.origin.lat.toFixed(6) + ';' +
+      state.dest.lng.toFixed(6) + ',' + state.dest.lat.toFixed(6) +
+      '?overview=full&geometries=geojson&steps=false';
+
+    try {
+      let data = null;
+      try {
+        data = await osrmFetch(base + '&alternatives=3');
+      } catch (e) {
+        data = null;
+      }
+
+      if (!data || data.code !== 'Ok') {
+        data = await osrmFetch(base);
+      }
+
+      if (!data || data.code !== 'Ok') {
+        const code = data && data.code ? data.code : 'unknown';
+        if (code === 'NoRoute') throw new Error('OSRM found no drivable route between these two points.');
+        if (code === 'TooBig') throw new Error('The requested route is too long for the public OSRM demo server.');
+        throw new Error('The routing service returned an unusable response (code: ' + code + ').');
+      }
+
+      const routes = normaliseRoutes(data.routes || []);
+      if (!routes.length) throw new Error('No route geometry was returned for these locations.');
+
+      routeCache.set(key, routes);
+      applyRoutes(routes);
+
+      setPlanStatus('ok', 'Route planned · ' + routes.length + ' option' + (routes.length > 1 ? 's' : '') + ' returned by OSRM.');
+    } catch (err) {
+      console.error('RouteMind routing error:', err);
+      state.routes = [];
+      state.selectedId = null;
+      clearPolylines();
+      renderRoutes();
+      renderCompare();
+      renderTraffic();
+      renderCost();
+      setPlanStatus('error', describeError(err));
+      toast('Routing failed. See the status message.', 'error');
+    } finally {
+      planning = false;
+      setPlanButton(false);
+    }
+  }
+
+  /* ----------------------------------------------------------
+     ROUTE CARDS
+     ---------------------------------------------------------- */
+  function tagClass(t) {
+    const s = String(t).toLowerCase();
+    if (s === 'fastest') return 'fastest';
+    if (s === 'shortest') return 'shortest';
+    if (s === 'balanced') return 'balanced';
+    return 'alt';
+  }
+
+  function renderRoutes() {
+    const el = $('#routeCards');
+    if (!el) return;
+
+    if (!state.routes.length) {
+      el.innerHTML =
+        '<div class="empty">' +
+          '<b>No routes yet</b>' +
+          'Choose an origin and a destination, then press <strong>Plan route</strong>. ' +
+          'You can also click anywhere on the map to pin a location.' +
+        '</div>';
+      return;
+    }
+
+    el.innerHTML = '<div class="route-grid">' + state.routes.map(function (r, i) {
+      const selected = r.id === state.selectedId;
+      const tags = r.tags.map(function (t) {
+        return '<span class="tag ' + tagClass(t) + '">' + esc(t) + '</span>';
+      }).join('');
+
+      return '' +
+        '<article class="route-card' + (selected ? ' selected' : '') + '" data-id="' + r.id + '">' +
+          '<div class="rc-head">' +
+            '<div class="rc-tags">' + tags + '</div>' +
+            '<span class="rc-index">Route ' + (i + 1) + '</span>' +
+          '</div>' +
+          '<div class="rc-stats">' +
+            '<div><span class="k">Duration</span><span class="v">' + fmtMin(r.duration) + '</span></div>' +
+            '<div><span class="k">Distance</span><span class="v">' + fmtKm(r.distance) + '</span></div>' +
+            '<div><span class="k">Est. cost</span><span class="v">' + fmtMoney(r.cost) + '</span></div>' +
+          '</div>' +
+          '<div class="rc-score">' +
+            '<div class="score-bar"><span style="width:' + r.score + '%"></span></div>' +
+            '<span class="score-val">' + r.score + '<small>/100</small></span>' +
+          '</div>' +
+          '<div class="rc-parts">' +
+            '<span>time <b>' + r.parts.time + '</b></span>' +
+            '<span>distance <b>' + r.parts.dist + '</b></span>' +
+            '<span>cost <b>' + r.parts.cost + '</b></span>' +
+          '</div>' +
+          '<div class="rc-actions">' +
+            '<button class="btn btn-sm' + (selected ? ' btn-primary' : '') + '" data-action="select">' +
+              (selected ? 'Selected' : 'Select route') +
+            '</button>' +
+            '<button class="btn btn-sm btn-ghost" data-action="save">Save journey</button>' +
+          '</div>' +
+        '</article>';
+    }).join('') + '</div>';
+
+    $$('.route-card', el).forEach(function (card) {
+      card.addEventListener('click', function (ev) {
+        const btn = ev.target.closest('[data-action]');
+        const id = card.getAttribute('data-id');
+
+        if (btn) {
+          ev.stopPropagation();
+          const action = btn.getAttribute('data-action');
+          if (action === 'select') { selectRoute(id); return; }
+          if (action === 'save')   { saveJourney(id); return; }
+        }
+        selectRoute(id);
+      });
+    });
+  }
+
+  function selectRoute(id) {
+    if (!state.routes.some(function (r) { return r.id === id; })) return;
+    state.selectedId = id;
+    drawRoutes();
+    renderRoutes();
+    renderCompare();
+    renderTraffic();
+    renderCost();
+  }
+
+  function saveJourney(id) {
+    const r = state.routes.find(function (x) { return x.id === id; });
+    if (!r || !state.origin || !state.dest) { toast('Nothing to save yet.', 'warn'); return; }
+
+    state.history.unshift({
+      id: 'j' + Date.now(),
+      ts: Date.now(),
+      origin: { name: state.origin.name, lat: state.origin.lat, lng: state.origin.lng },
+      dest:   { name: state.dest.name,   lat: state.dest.lat,   lng: state.dest.lng },
+      distance: r.distance,
+      duration: r.duration,
+      cost: r.cost,
+      tags: r.tags.slice(),
+      departHour: state.departHour,
+      score: r.score
+    });
+
+    if (state.history.length > CONFIG.MAX_HISTORY) {
+      state.history.length = CONFIG.MAX_HISTORY;
+    }
+
+    saveState();
+    renderHistory();
+    toast('Journey saved to this browser only.');
+  }
+
+  /* ----------------------------------------------------------
+     SVG CHART HELPERS
+     ---------------------------------------------------------- */
+  function svgLineChart(opts) {
+    const labels   = opts.labels || [];
+    const series   = opts.series || [];
+    const height   = opts.height || 230;
+    const yFmt     = opts.yFmt || function (v) { return v; };
+    const xFmt     = opts.xFmt || function (l) { return l; };
+    const highlight = (typeof opts.highlight === 'number') ? opts.highlight : null;
+
+    const W = 680, H = height;
+    const P = { l: 56, r: 20, t: 18, b: 36 };
+    const iw = W - P.l - P.r, ih = H - P.t - P.b;
+
+    const all = [];
+    series.forEach(function (s) {
+      (s.values || []).forEach(function (v) {
+        if (typeof v === 'number' && isFinite(v)) all.push(v);
+      });
+    });
+    if (!all.length) {
+      return '<div class="empty">No data available to chart.</div>';
+    }
+
+    let min = Math.min.apply(null, all);
+    let max = Math.max.apply(null, all);
+    if (min === max) { min -= 1; max += 1; }
+    const span = max - min;
+    min -= span * 0.12;
+    max += span * 0.12;
+
+    const n = Math.max(labels.length, 1);
+    const X = function (i) { return P.l + (n === 1 ? iw / 2 : (i / (n - 1)) * iw); };
+    const Y = function (v) { return P.t + ih - ((v - min) / (max - min)) * ih; };
+
+    let out = '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="xMidYMid meet" role="img">';
+    out += '<defs>';
+    series.forEach(function (s, si) {
+      out += '<linearGradient id="rmGrad' + si + '" x1="0" y1="0" x2="0" y2="1">' +
+               '<stop offset="0%" stop-color="' + s.color + '" stop-opacity="0.34"/>' +
+               '<stop offset="100%" stop-color="' + s.color + '" stop-opacity="0"/>' +
+             '</linearGradient>';
+    });
+    out += '</defs>';
+
+    const ticks = 4;
+    for (let i = 0; i <= ticks; i++) {
+      const v = min + (max - min) * (i / ticks);
+      const y = Y(v);
+      out += '<line x1="' + P.l + '" y1="' + y.toFixed(1) + '" x2="' + (W - P.r) + '" y2="' + y.toFixed(1) + '" stroke="var(--border)" stroke-width="1" stroke-dasharray="3 6" opacity="0.75"/>';
+      out += '<text x="' + (P.l - 9) + '" y="' + (y + 4).toFixed(1) + '" text-anchor="end" font-size="11" fill="var(--muted)">' + esc(String(yFmt(v))) + '</text>';
+    }
+
+    const step = Math.max(1, Math.ceil(n / 9));
+    for (let i = 0; i < n; i += step) {
+      out += '<text x="' + X(i).toFixed(1) + '" y="' + (H - 11) + '" text-anchor="middle" font-size="11" fill="var(--muted)">' + esc(String(xFmt(labels[i], i))) + '</text>';
+    }
+
+    if (highlight != null && highlight >= 0 && highlight < n) {
+      const hx = X(highlight);
+      out += '<line x1="' + hx.toFixed(1) + '" y1="' + P.t + '" x2="' + hx.toFixed(1) + '" y2="' + (P.t + ih) + '" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="4 4" opacity="0.85"/>';
+    }
+
+    series.forEach(function (s, si) {
+      const vals = s.values || [];
+      if (!vals.length) return;
+
+      const pts = vals.map(function (v, i) {
+        return X(i).toFixed(2) + ',' + Y(v).toFixed(2);
+      }).join(' ');
+
+      if (s.fill && vals.length > 1) {
+        out += '<polygon points="' +
+          X(0).toFixed(2) + ',' + (P.t + ih).toFixed(2) + ' ' +
+          pts + ' ' +
+          X(vals.length - 1).toFixed(2) + ',' + (P.t + ih).toFixed(2) +
+          '" fill="url(#rmGrad' + si + ')"/>';
+      }
+
+      if (vals.length > 1) {
+        out += '<polyline points="' + pts + '" fill="none" stroke="' + s.color + '" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
+      }
+
+      if (s.dots !== false) {
+        vals.forEach(function (v, i) {
+          const r = (highlight === i) ? 4.5 : 2.6;
+          out += '<circle cx="' + X(i).toFixed(2) + '" cy="' + Y(v).toFixed(2) + '" r="' + r + '" fill="' + s.color + '"/>';
+        });
+      }
+    });
+
+    out += '</svg>';
+    return out;
+  }
+
+  function svgBarChart(opts) {
+    const labels = opts.labels || [];
+    const values = opts.values || [];
+    const height = opts.height || 210;
+    const yFmt   = opts.yFmt || function (v) { return v; };
+    const color  = opts.color || 'var(--accent-2)';
+
+    const W = 680, H = height;
+    const P = { l: 56, r: 20, t: 18, b: 40 };
+    const iw = W - P.l - P.r, ih = H - P.t - P.b;
+
+    const nums = values.filter(function (v) { return typeof v === 'number' && isFinite(v); });
+    if (!nums.length) return '<div class="empty">No data available to chart.</div>';
+
+    let max = Math.max.apply(null, nums);
+    if (max <= 0) max = 1;
+    max = max * 1.15;
+
+    const n = Math.max(values.length, 1);
+    const slot = iw / n;
+    const bw = Math.min(slot * 0.58, 68);
+
+    let out = '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="xMidYMid meet" role="img">';
+
+    const ticks = 4;
+    for (let i = 0; i <= ticks; i++) {
+      const v = (max / ticks) * i;
+      const y = P.t + ih - (v / max) * ih;
+      out += '<line x1="' + P.l + '" y1="' + y.toFixed(1) + '" x2="' + (W - P.r) + '" y2="' + y.toFixed(1) + '" stroke="var(--border)" stroke-width="1" stroke-dasharray="3 6" opacity="0.75"/>';
+      out += '<text x="' + (P.l - 9) + '" y="' + (y + 4).toFixed(1) + '" text-anchor="end" font-size="11" fill="var(--muted)">' + esc(String(yFmt(v))) + '</text>';
+    }
+
+    values.forEach(function (v, i) {
+      const val = (typeof v === 'number' && isFinite(v)) ? Math.max(v, 0) : 0;
+      const h = (val / max) * ih;
+      const x = P.l + slot * i + (slot - bw) / 2;
+      const y = P.t + ih - h;
+
+      out += '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(h, 0).toFixed(1) + '" rx="7" fill="' + color + '" opacity="0.85"/>';
+      out += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (y - 7).toFixed(1) + '" text-anchor="middle" font-size="11" font-weight="700" fill="var(--text-2)">' + esc(String(yFmt(val))) + '</text>';
+      out += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (H - 13) + '" text-anchor="middle" font-size="11" fill="var(--muted)">' + esc(String(labels[i] != null ? labels[i] : '')) + '</text>';
+    });
+
+    out += '</svg>';
+    return out;
+  }
+
+  /* ----------------------------------------------------------
+     COMPARE VIEW
+     ---------------------------------------------------------- */
+  function renderCompare() {
+    const el = $('#compareContent');
+    if (!el) return;
+
+    if (!state.routes.length) {
+      el.innerHTML = '<div class="empty"><b>Nothing to compare yet</b>Plan a route in the Planner tab and your alternatives will appear here side by side.</div>';
+      return;
+    }
+
+    const rows = state.routes.map(function (r, i) {
+      const selected = r.id === state.selectedId;
+      return '' +
+        '<tr class="' + (selected ? 'selected' : '') + '">' +
+          '<td><strong>Route ' + (i + 1) + '</strong><br><span class="muted small">' + esc(r.tags.join(' · ')) + '</span></td>' +
+          '<td>' + fmtMin(r.duration) + '</td>' +
+          '<td>' + fmtKm(r.distance) + '</td>' +
+          '<td>' + fmtMoney(r.cost) + '</td>' +
+          '<td><strong>' + r.score + '</strong> / 100</td>' +
+          '<td><button class="btn btn-sm' + (selected ? ' btn-primary' : '') + '" data-select="' + r.id + '">' + (selected ? 'Selected' : 'Select') + '</button></td>' +
+        '</tr>';
+    }).join('');
+
+    const labels = state.routes.map(function (r, i) { return 'R' + (i + 1); });
+    const durVals = state.routes.map(function (r) { return Math.round(r.duration / 60); });
+    const costVals = state.routes.map(function (r) { return Math.round(r.cost); });
+
+    el.innerHTML =
+      '<div class="table-wrap"><table class="table">' +
+        '<thead><tr><th>Route</th><th>Duration</th><th>Distance</th><th>Est. cost</th><th>Score</th><th></th></tr></thead>' +
+        '<tbody>' + rows + '</tbody>' +
+      '</table></div>' +
+
+      '<div class="grid-2" style="margin-top:16px">' +
+        '<div class="chart-card">' +
+          '<h3>Duration comparison</h3>' +
+          '<p class="sub">Minutes, from OSRM free-flow travel time</p>' +
+          svgBarChart({ labels: labels, values: durVals, yFmt: function (v) { return Math.round(v) + 'm'; }, color: 'var(--accent)' }) +
+        '</div>' +
+        '<div class="chart-card">' +
+          '<h3>Estimated cost comparison</h3>' +
+          '<p class="sub">Based on your current fuel and toll assumptions</p>' +
+          svgBarChart({ labels: labels, values: costVals, yFmt: function (v) { return '₹' + Math.round(v); }, color: 'var(--accent-2)' }) +
+        '</div>' +
+      '</div>' +
+
+      '<div class="chart-card" style="margin-top:16px">' +
+        '<h3>How the route score works</h3>' +
+        '<div class="prose" style="margin-top:10px">' +
+          '<p>Every route returned by OSRM gets a score out of 100. There is no machine learning here — it is a transparent, fully explainable weighted formula.</p>' +
+          '<ul>' +
+            '<li><strong>Normalise each metric</strong> across the routes you were given: the best value becomes 0, the worst becomes 1.</li>' +
+            '<li><strong>Invert</strong> it so lower duration / distance / cost scores higher.</li>' +
+            '<li><strong>Weight</strong> the three inverted values with your preference sliders (time <code>' + state.prefs.wTime + '</code>, distance <code>' + state.prefs.wDistance + '</code>, cost <code>' + state.prefs.wCost + '</code>).</li>' +
+            '<li><strong>Divide by the total weight</strong> and multiply by 100.</li>' +
+          '</ul>' +
+          '<p class="muted small">Score = 100 × (w<sub>time</sub>·(1−n<sub>time</sub>) + w<sub>dist</sub>·(1−n<sub>dist</sub>) + w<sub>cost</sub>·(1−n<sub>cost</sub>)) ÷ (w<sub>time</sub>+w<sub>dist</sub>+w<sub>cost</sub>)</p>' +
+          '<p class="muted small">Because normalisation is relative to the routes returned, the score is only meaningful for comparing alternatives of the <em>same</em> trip.</p>' +
+        '</div>' +
+      '</div>' +
+
+      '<div class="table-wrap" style="margin-top:16px">' +
+        '<table class="table">' +
+          '<thead><tr><th>Route</th><th>Time score</th><th>Distance score</th><th>Cost score</th><th>Final score</th></tr></thead>' +
+          '<tbody>' + state.routes.map(function (r, i) {
+            return '<tr>' +
+              '<td>Route ' + (i + 1) + '</td>' +
+              '<td>' + r.parts.time + '</td>' +
+              '<td>' + r.parts.dist + '</td>' +
+              '<td>' + r.parts.cost + '</td>' +
+              '<td><strong>' + r.score + '</strong></td>' +
+            '</tr>';
+          }).join('') + '</tbody>' +
+        '</table>' +
+      '</div>';
+
+    $$('[data-select]', el).forEach(function (btn) {
+      btn.addEventListener('click', function () { selectRoute(btn.getAttribute('data-select')); });
+    });
+  }
+
+  /* ----------------------------------------------------------
+     TRAFFIC VIEW (heuristic, clearly labelled)
+     ---------------------------------------------------------- */
+  function congestionAt(hour) {
+    const h = ((Math.round(hour) % 24) + 24) % 24;
+    return CONGESTION_CURVE[h];
+  }
+
+  function renderTraffic() {
+    const el = $('#trafficContent');
+    if (!el) return;
+
+    const header =
+      '<div class="notice">' +
+        '<b>Heuristic estimate — not live traffic data.</b><br>' +
+        'The public OSRM demo server returns free-flow travel times and does not provide live, historical or predictive traffic. ' +
+        'RouteMind applies a documented, illustrative congestion profile to OSRM’s free-flow duration so you can reason about departure times. ' +
+        'These numbers are planning heuristics, not measurements. This is <em>not</em> a trained machine-learning model.' +
+      '</div>';
+
+    const route = state.routes.find(function (r) { return r.id === state.selectedId; }) || state.routes[0];
+
+    if (!route) {
+      el.innerHTML = header +
+        '<div class="empty" style="margin-top:16px"><b>Plan a route first</b>Once you plan a route, this tab estimates how travel time may vary by departure hour.</div>';
+      return;
+    }
+
+    const hours = [];
+    for (let h = 0; h < 24; h++) hours.push(h);
+
+    const mults = hours.map(congestionAt);
+    const estMin = hours.map(function (h) { return Math.round((route.duration / 60) * congestionAt(h)); });
+
+    const nowHour = state.departHour;
+    const bestHour = hours.reduce(function (best, h) {
+      return congestionAt(h) < congestionAt(best) ? h : best;
+    }, 0);
+
+    const worstHour = hours.reduce(function (worst, h) {
+      return congestionAt(h) > congestionAt(worst) ? h : worst;
+    }, 0);
+
+    const windowRows = [];
+    for (let k = 0; k < 8; k++) {
+      const h = (nowHour + k) % 24;
+      const m = congestionAt(h);
+      windowRows.push(
+        '<tr>' +
+          '<td>' + String(h).padStart(2, '0') + ':00</td>' +
+          '<td>' + m.toFixed(2) + '×</td>' +
+          '<td>' + Math.round((route.duration / 60) * m) + ' min</td>' +
+          '<td>' + (m < 1.05 ? '<span class="tag fastest">Low</span>' : m < 1.25 ? '<span class="tag balanced">Moderate</span>' : '<span class="tag alt" style="color:var(--danger)">High</span>') + '</td>' +
+        '</tr>'
+      );
+    }
+
+    let historyBlock = '<div class="empty">No saved journeys yet. Save a journey from the Planner tab to build your own commuting pattern.</div>';
+    if (state.history.length) {
+      const buckets = {};
+      state.history.forEach(function (h) {
+        const b = h.departHour != null ? h.departHour : new Date(h.ts).getHours();
+        if (!buckets[b]) buckets[b] = { count: 0, minutes: 0 };
+        buckets[b].count += 1;
+        buckets[b].minutes += h.duration / 60;
+      });
+      const bucketKeys = Object.keys(buckets).map(Number).sort(function (a, b) { return a - b; });
+
+      if (bucketKeys.length) {
+        historyBlock =
+          '<div class="chart-card">' +
+            '<h3>Your saved journeys by departure hour</h3>' +
+            '<p class="sub">Real data from your own localStorage history (' + state.history.length + ' saved journeys)</p>' +
+            svgBarChart({
+              labels: bucketKeys.map(function (h) { return String(h).padStart(2, '0') + 'h'; }),
+              values: bucketKeys.map(function (h) { return Math.round(buckets[h].minutes / buckets[h].count); }),
+              yFmt: function (v) { return Math.round(v) + 'm'; },
+              color: 'var(--accent-2)'
+            }) +
+          '</div>';
+      }
+    }
+
+    el.innerHTML =
+      header +
+
+      '<div class="grid-4" style="margin-top:16px">' +
+        '<div class="stat-card"><div class="k">Free-flow duration</div><div class="v">' + fmtMin(route.duration) + '</div><div class="sub">OSRM, no traffic applied</div></div>' +
+        '<div class="stat-card"><div class="k">At ' + String(nowHour).padStart(2, '0') + ':00</div><div class="v">' + Math.round((route.duration / 60) * congestionAt(nowHour)) + ' min</div><div class="sub">Heuristic estimate</div></div>' +
+        '<div class="stat-card"><div class="k">Congestion index</div><div class="v">' + congestionAt(nowHour).toFixed(2) + '×</div><div class="sub">Illustrative profile</div></div>' +
+        '<div class="stat-card"><div class="k">Least congested</div><div class="v">' + String(bestHour).padStart(2, '0') + ':00</div><div class="sub">On this heuristic curve</div></div>' +
+      '</div>' +
+
+      '<div class="grid-2" style="margin-top:16px">' +
+        '<div class="chart-card">' +
+          '<h3>Heuristic congestion index by hour</h3>' +
+          '<p class="sub">Illustrative urban profile · 1.00× = free-flow</p>' +
+          svgLineChart({
+            labels: hours,
+            series: [{ values: mults, color: '#4d9fff', fill: true, dots: false }],
+            highlight: nowHour,
+            yFmt: function (v) { return v.toFixed(2) + '×'; },
+            xFmt: function (l, i) { return String(i).padStart(2, '0') + 'h'; }
+          }) +
+        '</div>' +
+        '<div class="chart-card">' +
+          '<h3>Estimated travel time by departure hour</h3>' +
+          '<p class="sub">Free-flow duration × heuristic congestion index</p>' +
+          svgLineChart({
+            labels: hours,
+            series: [{ values: estMin, color: '#2fd6a5', fill: true, dots: false }],
+            highlight: nowHour,
+            yFmt: function (v) { return Math.round(v) + 'm'; },
+            xFmt: function (l, i) { return String(i).padStart(2, '0') + 'h'; }
+          }) +
+        '</div>' +
+      '</div>' +
+
+      '<div class="grid-2" style="margin-top:16px">' +
+        '<div class="chart-card">' +
+          '<h3>Departure time explorer</h3>' +
+          '<p class="sub">Drag to see the heuristic estimate at a different departure hour</p>' +
+          '<div class="slider-row" style="margin-top:6px">' +
+            '<label for="trafficHour">Departure hour <b id="trafficHourVal">' + String(nowHour).padStart(2, '0') + ':00</b></label>' +
+            '<input type="range" id="trafficHour" min="0" max="23" step="1" value="' + nowHour + '" />' +
+          '</div>' +
+          '<div class="table-wrap" style="margin-top:14px">' +
+            '<table class="table">' +
+              '<thead><tr><th>Departure</th><th>Index</th><th>Estimated duration</th><th>Exposure</th></tr></thead>' +
+              '<tbody>' + windowRows.join('') + '</tbody>' +
+            '</table>' +
+          '</div>' +
+        '</div>' +
+        '<div class="chart-card">' +
+          '<h3>What this model does and does not do</h3>' +
+          '<div class="prose" style="margin-top:8px">' +
+            '<ul>' +
+              '<li>It takes the <strong>actual OSRM free-flow duration</strong> for your selected route.</li>' +
+              '<li>It multiplies it by a fixed 24-hour congestion profile.</li>' +
+              '<li>The profile is a smooth, hand-written curve reflecting typical urban peak patterns — it is <strong>not calibrated to measured NCR traffic</strong>.</li>' +
+              '<li>It cannot see accidents, roadworks, VIP movements, weather delays or events.</li>' +
+              '<li>Peak hours assumed: roughly 08:00–10:00 and 17:00–20:00. Least congested: roughly 02:00–05:00.</li>' +
+              '<li>Worst hour on this curve: <strong>' + String(worstHour).padStart(2, '0') + ':00</strong> (' + congestionAt(worstHour).toFixed(2) + '×).</li>' +
+            '</ul>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+
+      '<div class="section-title"><h2>Historical commuting patterns</h2><p>From your own saved journeys</p></div>' +
+      historyBlock;
+
+    const hourSlider = $('#trafficHour');
+    if (hourSlider) {
+      hourSlider.addEventListener('input', function () {
+        setDepartHour(Number(hourSlider.value));
+      });
+    }
+  }
+
+  function setDepartHour(h) {
+    state.departHour = ((Math.round(h) % 24) + 24) % 24;
+
+    const t = $('#departTime');
+    if (t) t.value = String(state.departHour).padStart(2, '0') + ':00';
+
+    const tv = $('#trafficHourVal');
+    if (tv) tv.textContent = String(state.departHour).padStart(2, '0') + ':00';
+
+    renderTraffic();
+  }
+
+  /* ----------------------------------------------------------
+     WEATHER VIEW
+     ---------------------------------------------------------- */
+  const weatherCache = new Map();
+  let weatherLoading = false;
+
+  async function fetchWeather(loc) {
+    const key = loc.lat.toFixed(3) + ',' + loc.lng.toFixed(3);
+    if (weatherCache.has(key)) return weatherCache.get(key);
+
+    const url = CONFIG.METEO_BASE +
+      '?latitude=' + loc.lat.toFixed(4) +
+      '&longitude=' + loc.lng.toFixed(4) +
+      '&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m' +
+      '&hourly=temperature_2m,precipitation_probability,weather_code' +
+      '&timezone=Asia%2FKolkata&forecast_days=2';
+
+    const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+    if (!res.ok) throw new Error('Weather service responded with HTTP ' + res.status);
+    const data = await res.json();
+    weatherCache.set(key, data);
+    return data;
+  }
+
+  function weatherGlyph(code) {
+    const entry = WMO[code] || ['Unknown', '🌡️'];
+    return entry[1];
+  }
+  function weatherLabel(code) {
+    const entry = WMO[code] || ['Unknown conditions', '🌡️'];
+    return entry[0];
+  }
+
+  function weatherCardHTML(title, loc, data) {
+    if (!data || !data.current) {
+      return '<div class="weather-card"><div class="wc-head"><span class="wc-glyph">🌡️</span><div><h3>' + esc(title) + '</h3><p class="muted">' + esc(loc.name) + '</p></div></div><p class="muted">Weather data unavailable.</p></div>';
+    }
+
+    const c = data.current;
+    const code = c.weather_code != null ? c.weather_code : c.weathercode;
+    const temp = c.temperature_2m != null ? Math.round(c.temperature_2m) : null;
+    const feels = c.apparent_temperature != null ? Math.round(c.apparent_temperature) : null;
+    const rh = c.relative_humidity_2m;
+    const precip = c.precipitation;
+    const wind = c.wind_speed_10m;
+    const time = c.time ? new Date(c.time).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }) : '—';
+
+    return '' +
+      '<div class="weather-card">' +
+        '<div class="wc-head">' +
+          '<span class="wc-glyph">' + weatherGlyph(code) + '</span>' +
+          '<div>' +
+            '<h3>' + esc(title) + '</h3>' +
+            '<p class="muted">' + esc(loc.name) + '</p>' +
+          '</div>' +
+        '</div>' +
+        '<div class="wc-temp">' + (temp != null ? temp + '°C' : '—') + '</div>' +
+        '<p class="wc-desc">' + esc(weatherLabel(code)) + '</p>' +
+        '<div class="wc-grid">' +
+          '<div><span>Feels like</span><b>' + (feels != null ? feels + '°C' : '—') + '</b></div>' +
+          '<div><span>Humidity</span><b>' + (rh != null ? Math.round(rh) + '%' : '—') + '</b></div>' +
+          '<div><span>Precipitation</span><b>' + (precip != null ? Number(precip).toFixed(1) + ' mm' : '—') + '</b></div>' +
+          '<div><span>Wind</span><b>' + (wind != null ? Math.round(wind) + ' km/h' : '—') + '</b></div>' +
+        '</div>' +
+        '<p class="wc-time">Observed: ' + esc(time) + ' · Source: Open-Meteo</p>' +
+      '</div>';
+  }
+
+  async function renderWeather() {
+    const el = $('#weatherContent');
+    if (!el) return;
+
+    if (!state.origin && !state.dest) {
+      el.innerHTML = '<div class="empty"><b>No locations selected</b>Set an origin and a destination in the Planner tab, then come back here to see live conditions for both ends of your trip.</div>';
+      return;
+    }
+
+    if (weatherLoading) return;
+
+    const targets = [];
+    if (state.origin) targets.push({ title: 'Origin', loc: state.origin });
+    if (state.dest)   targets.push({ title: 'Destination', loc: state.dest });
+
+    el.innerHTML = '<div class="empty"><span class="spinner" style="display:inline-block;margin-right:8px"></span>Loading live weather from Open-Meteo…</div>';
+
+    weatherLoading = true;
+    const results = [];
+
+    for (let i = 0; i < targets.length; i++) {
+      const t = targets[i];
+      try {
+        const data = await fetchWeather(t.loc);
+        results.push({ ok: true, t: t, data: data });
+      } catch (err) {
+        console.error('Weather error:', err);
+        results.push({ ok: false, t: t, error: err });
+      }
+    }
+
+    weatherLoading = false;
+
+    const anyOk = results.some(function (r) { return r.ok; });
+    let html = '';
+
+    if (!anyOk) {
+      html += '<div class="notice"><b>Weather request failed.</b> Open-Meteo could not be reached from your browser. This can be caused by a network problem, an ad-blocker or a temporary outage. Try again in a moment.</div>';
+    } else {
+      html += '<div class="grid-2">' +
+        results.map(function (r) {
+          if (r.ok) return weatherCardHTML(r.t.title, r.t.loc, r.data);
+          return '<div class="weather-card">' +
+            '<div class="wc-head"><span class="wc-glyph">⚠️</span><div><h3>' + esc(r.t.title) + '</h3><p class="muted">' + esc(r.t.loc.name) + '</p></div></div>' +
+            '<p class="muted">Weather data unavailable for this location right now.</p>' +
+          '</div>';
+        }).join('') +
+      '</div>';
+    }
+
+    const firstOk = results.find(function (r) { return r.ok && r.data && r.data.hourly; });
+    if (firstOk) {
+      const h = firstOk.data.hourly;
+      const times = h.time || [];
+      const temps = h.temperature_2m || [];
+      const probs = h.precipitation_probability || [];
+
+      const nowIdx = Math.max(0, times.findIndex(function (t) {
+        return new Date(t).getTime() >= Date.now() - 3600000;
+      }));
+      const sliceTimes = times.slice(nowIdx, nowIdx + 24);
+      const sliceTemps = temps.slice(nowIdx, nowIdx + 24);
+      const sliceProbs = probs.slice(nowIdx, nowIdx + 24);
+
+      if (sliceTimes.length) {
+        const labels = sliceTimes.map(function (t) {
+          const d = new Date(t);
+          return String(d.getHours()).padStart(2, '0') + 'h';
+        });
+
+        html += '<div class="grid-2" style="margin-top:16px">' +
+          '<div class="chart-card">' +
+            '<h3>Next 24 hours — temperature</h3>' +
+            '<p class="sub">' + esc(firstOk.t.loc.name) + ' · Open-Meteo</p>' +
+            svgLineChart({
+              labels: labels,
+              series: [{ values: sliceTemps, color: '#ffb454', fill: true, dots: false }],
+              yFmt: function (v) { return Math.round(v) + '°'; },
+              xFmt: function (l) { return l; }
+            }) +
+          '</div>' +
+          '<div class="chart-card">' +
+            '<h3>Next 24 hours — precipitation probability</h3>' +
+            '<p class="sub">' + esc(firstOk.t.loc.name) + ' · Open-Meteo</p>' +
+            svgLineChart({
+              labels: labels,
+              series: [{ values: sliceProbs, color: '#4d9fff', fill: true, dots: false }],
+              yFmt: function (v) { return Math.round(v) + '%'; },
+              xFmt: function (l) { return l; }
+            }) +
+          '</div>' +
+        '</div>';
+      }
+    }
+
+    html += '<div class="notice info" style="margin-top:16px">' +
+      '<b>About this data.</b> Weather is fetched directly from the free Open-Meteo API using the coordinates of your selected locations. ' +
+      'It is current conditions and a short forecast — not a route-specific hazard model.' +
+    '</div>';
+
+    el.innerHTML = html;
+  }
+
+  /* ----------------------------------------------------------
+     COST VIEW
+     ---------------------------------------------------------- */
+  function renderCost() {
+    const el = $('#costContent');
+    if (!el) return;
+
+    const p = state.prefs;
+    const route = state.routes.find(function (r) { return r.id === state.selectedId; }) || state.routes[0];
+
+    let resultHTML;
+    if (!route) {
+      resultHTML = '<div class="empty"><b>No route selected</b>Plan a route first, then this calculator will estimate the fuel and toll cost for the selected option.</div>';
+    } else {
+      const km = route.distance / 1000;
+      const eff = Math.max(Number(p.fuelEfficiency) || 0, 0.1);
+      const litres = km / eff;
+      const fuelCost = litres * (Number(p.fuelPrice) || 0);
+      const toll = p.tollEnabled ? Math.max(Number(p.tollAmount) || 0, 0) : 0;
+      const total = fuelCost + toll;
+      const perPerson = total / Math.max(Number(p.passengers) || 1, 1);
+
+      resultHTML =
+        '<div class="grid-4">' +
+          '<div class="stat-card"><div class="k">Distance</div><div class="v">' + km.toFixed(1) + ' km</div><div class="sub">OSRM route length</div></div>' +
+          '<div class="stat-card"><div class="k">Fuel used</div><div class="v">' + litres.toFixed(2) + ' L</div><div class="sub">at ' + eff + ' km/L</div></div>' +
+          '<div class="stat-card"><div class="k">Fuel cost</div><div class="v">' + fmtMoney(fuelCost) + '</div><div class="sub">at ₹' + Number(p.fuelPrice).toFixed(2) + '/L</div></div>' +
+          '<div class="stat-card"><div class="k">Total journey cost</div><div class="v">' + fmtMoney(total) + '</div><div class="sub">' + fmtMoney(perPerson) + ' per person</div></div>' +
+        '</div>' +
+
+        '<div class="chart-card" style="margin-top:16px">' +
+          '<h3>Cost breakdown</h3>' +
+          '<p class="sub">Route ' + (state.routes.indexOf(route) + 1) + ' · ' + fmtKm(route.distance) + ' · ' + fmtMin(route.duration) + '</p>' +
+          '<div class="table-wrap" style="margin-top:10px">' +
+            '<table class="table">' +
+              '<thead><tr><th>Component</th><th>Calculation</th><th>Amount</th></tr></thead>' +
+              '<tbody>' +
+                '<tr><td>Fuel</td><td>' + km.toFixed(2) + ' km ÷ ' + eff + ' km/L × ₹' + Number(p.fuelPrice).toFixed(2) + '</td><td><strong>' + fmtMoney(fuelCost) + '</strong></td></tr>' +
+                '<tr><td>Toll (assumption)</td><td>' + (p.tollEnabled ? 'Flat ₹' + Number(p.tollAmount).toFixed(0) + ' entered by you' : 'Disabled') + '</td><td><strong>' + fmtMoney(toll) + '</strong></td></tr>' +
+                '<tr><td>Total</td><td>Fuel + toll</td><td><strong>' + fmtMoney(total) + '</strong></td></tr>' +
+                '<tr><td>Per person</td><td>Total ÷ ' + Math.max(Number(p.passengers) || 1, 1) + ' passenger(s)</td><td><strong>' + fmtMoney(perPerson) + '</strong></td></tr>' +
+              '</tbody>' +
+            '</table>' +
+          '</div>' +
+        '</div>';
+    }
+
+    el.innerHTML =
+      '<div class="grid-2">' +
+        '<div class="panel panel-pad">' +
+          '<h3 style="font-size:15px;margin-bottom:14px">Your assumptions</h3>' +
+          '<div class="field" style="margin-bottom:12px">' +
+            '<label for="fuelEfficiency">Fuel efficiency (km per litre)</label>' +
+            '<input type="number" id="fuelEfficiency" min="1" max="60" step="0.5" value="' + esc(p.fuelEfficiency) + '" />' +
+          '</div>' +
+          '<div class="field" style="margin-bottom:12px">' +
+            '<label for="fuelPrice">Fuel price (₹ per litre)</label>' +
+            '<input type="number" id="fuelPrice" min="1" max="500" step="0.01" value="' + esc(p.fuelPrice) + '" />' +
+          '</div>' +
+          '<div class="field" style="margin-bottom:12px">' +
+            '<label for="passengers">Passengers</label>' +
+            '<input type="number" id="passengers" min="1" max="12" step="1" value="' + esc(p.passengers) + '" />' +
+          '</div>' +
+          '<div class="field" style="margin-bottom:12px">' +
+            '<label for="tollAmount">Toll assumption (₹, flat per journey)</label>' +
+            '<input type="number" id="tollAmount" min="0" max="5000" step="10" value="' + esc(p.tollAmount) + '" />' +
+          '</div>' +
+          '<label style="display:flex;align-items:center;gap:10px;font-size:13px;font-weight:600;cursor:pointer">' +
+            '<input type="checkbox" id="tollEnabled" ' + (p.tollEnabled ? 'checked' : '') + ' style="width:18px;height:18px;accent-color:var(--accent);cursor:pointer" />' +
+            'Include toll in the estimate' +
+          '</label>' +
+          '<p class="small muted" style="margin-top:12px">RouteMind does not have toll data. Any toll figure here is a flat number that <em>you</em> type in — it is never guessed or invented.</p>' +
+          '<button class="btn btn-primary btn-block" id="applyCost" style="margin-top:14px">Apply assumptions</button>' +
+        '</div>' +
+        '<div>' + resultHTML + '</div>' +
+      '</div>';
+
+    const applyBtn = $('#applyCost');
+    if (applyBtn) {
+      applyBtn.addEventListener('click', function () {
+        const eff = parseFloat($('#fuelEfficiency').value);
+        const price = parseFloat($('#fuelPrice').value);
+        const pax = parseInt($('#passengers').value, 10);
+        const tollAmt = parseFloat($('#tollAmount').value);
+        const tollOn = $('#tollEnabled').checked;
+
+        if (!isFinite(eff) || eff <= 0 || eff > 60) { toast('Fuel efficiency must be between 0 and 60 km/L.', 'warn'); return; }
+        if (!isFinite(price) || price < 0 || price > 500) { toast('Fuel price must be between 0 and 500 ₹/L.', 'warn'); return; }
+        if (!isFinite(pax) || pax < 1 || pax > 12) { toast('Passengers must be between 1 and 12.', 'warn'); return; }
+        if (!isFinite(tollAmt) || tollAmt < 0) { toast('Toll must be zero or a positive number.', 'warn'); return; }
+
+        state.prefs.fuelEfficiency = eff;
+        state.prefs.fuelPrice = price;
+        state.prefs.passengers = pax;
+        state.prefs.tollAmount = tollAmt;
+        state.prefs.tollEnabled = tollOn;
+
+        saveState();
+        scoreRoutes();
+        renderRoutes();
+        renderCompare();
+        renderTraffic();
+        renderCost();
+        toast('Cost assumptions applied.');
+      });
+    }
+  }
+
+  /* ----------------------------------------------------------
+     HISTORY VIEW
+     ---------------------------------------------------------- */
+  function renderHistory() {
+    const el = $('#historyContent');
+    if (!el) return;
+
+    if (!state.history.length) {
+      el.innerHTML =
+        '<div class="empty">' +
+          '<b>No saved journeys</b>' +
+          'Plan a route and press <strong>Save journey</strong> on any route card. ' +
+          'Everything is stored only in this browser via localStorage — it is not uploaded anywhere and does not sync across devices.' +
+        '</div>';
+      return;
+    }
+
+    const totalDist = state.history.reduce(function (a, h) { return a + (h.distance || 0); }, 0);
+    const totalDur  = state.history.reduce(function (a, h) { return a + (h.duration || 0); }, 0);
+    const totalCost = state.history.reduce(function (a, h) { return a + (h.cost || 0); }, 0);
+
+    const recent = state.history.slice(0, 8).reverse();
+
+    const rows = state.history.map(function (h) {
+      return '' +
+        '<tr>' +
+          '<td>' + esc(fmtDateTime(h.ts)) + '</td>' +
+          '<td><span class="muted small">' + esc(h.origin && h.origin.name ? h.origin.name : '—') + '</span><br>→ <strong>' + esc(h.dest && h.dest.name ? h.dest.name : '—') + '</strong></td>' +
+          '<td>' + fmtKm(h.distance) + '</td>' +
+          '<td>' + fmtMin(h.duration) + '</td>' +
+          '<td>' + fmtMoney(h.cost) + '</td>' +
+          '<td><button class="btn btn-sm btn-ghost btn-danger" data-del="' + esc(h.id) + '">Delete</button></td>' +
+        '</tr>';
+    }).join('');
+
+    el.innerHTML =
+      '<div class="grid-4">' +
+        '<div class="stat-card"><div class="k">Saved journeys</div><div class="v">' + state.history.length + '</div><div class="sub">In this browser</div></div>' +
+        '<div class="stat-card"><div class="k">Total distance</div><div class="v">' + (totalDist / 1000).toFixed(1) + ' km</div><div class="sub">Across saved journeys</div></div>' +
+        '<div class="stat-card"><div class="k">Total time</div><div class="v">' + fmtMin(totalDur) + '</div><div class="sub">Free-flow durations</div></div>' +
+        '<div class="stat-card"><div class="k">Total estimated cost</div><div class="v">' + fmtMoney(totalCost) + '</div><div class="sub">Using saved assumptions</div></div>' +
+      '</div>' +
+
+      (recent.length > 1
+        ? '<div class="chart-card" style="margin-top:16px">' +
+            '<h3>Recent journey costs</h3>' +
+            '<p class="sub">Last ' + recent.length + ' saved journeys, in chronological order</p>' +
+            svgBarChart({
+              labels: recent.map(function (h, i) { return 'J' + (i + 1); }),
+              values: recent.map(function (h) { return Math.round(h.cost || 0); }),
+              yFmt: function (v) { return '₹' + Math.round(v); },
+              color: 'var(--accent)'
+            }) +
+          '</div>'
+        : '') +
+
+      '<div class="section-title" style="margin-top:22px">' +
+        '<h2>All saved journeys</h2>' +
+        '<p>Newest first</p>' +
+      '</div>' +
+      '<div class="table-wrap">' +
+        '<table class="table">' +
+          '<thead><tr><th>Saved</th><th>Route</th><th>Distance</th><th>Duration</th><th>Est. cost</th><th></th></tr></thead>' +
+          '<tbody>' + rows + '</tbody>' +
+        '</table>' +
+      '</div>' +
+      '<div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap">' +
+        '<button class="btn btn-ghost btn-danger" id="clearHistory">Clear all history</button>' +
+      '</div>' +
+      '<div class="notice info" style="margin-top:16px">' +
+        '<b>Local storage only.</b> Journey history is written to <code>localStorage</code> in this browser. ' +
+        'It is not synchronised to any server, is not visible to anyone else, and will be lost if you clear your browser data or use a different device.' +
+      '</div>';
+
+    $$('[data-del]', el).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const id = btn.getAttribute('data-del');
+        state.history = state.history.filter(function (h) { return h.id !== id; });
+        saveState();
+        renderHistory();
+        renderTraffic();
+        toast('Journey removed.');
+      });
+    });
+
+    const clearBtn = $('#clearHistory');
+    if (clearBtn) {
+      clearBtn.addEventListener('click', function () {
+        if (!confirm('Delete all saved journeys from this browser? This cannot be undone.')) return;
+        state.history = [];
+        saveState();
+        renderHistory();
+        renderTraffic();
+        toast('All journey history cleared.');
+      });
+    }
+  }
+
+  /* ----------------------------------------------------------
+     SELF-CHECK
+     ---------------------------------------------------------- */
+  async function timedFetch(url) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(function () { ctrl.abort(); }, 14000);
+    const t0 = performance.now();
+    try {
+      const res = await fetch(url, { signal: ctrl.signal, headers: { 'Accept': 'application/json' } });
+      const ms = Math.round(performance.now() - t0);
+      if (!res.ok) return { ok: false, detail: 'HTTP ' + res.status, ms: ms };
+      await res.json().catch(function () { return null; });
+      return { ok: true, detail: 'Reachable · ' + ms + ' ms', ms: ms };
+    } catch (e) {
+      return {
+        ok: false,
+        detail: e.name === 'AbortError' ? 'Timed out' : 'Network or CORS blocked',
+        ms: 0
+      };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function runSelfCheck() {
+    const el = $('#selfCheck');
+    if (!el) return;
+
+    el.innerHTML = '<div class="sc-row"><span class="spinner"></span><span class="sc-name">Running checks…</span></div>';
+
+    const results = [];
+
+    results.push({
+      name: 'Leaflet map library',
+      ok: typeof L !== 'undefined',
+      detail: typeof L !== 'undefined' ? 'Loaded · v' + (L.version || '?') : 'Not loaded'
+    });
+
+    results.push({
+      name: 'OpenStreetMap tiles',
+      ok: tilesLoaded,
+      detail: tilesLoaded ? 'Tiles rendered' : 'Not loaded yet (pan the map or reload)'
+    });
+
+    let lsOk = false;
+    try {
+      localStorage.setItem('__rm_probe', '1');
+      localStorage.removeItem('__rm_probe');
+      lsOk = true;
+    } catch (e) { lsOk = false; }
+    results.push({
+      name: 'localStorage',
+      ok: lsOk,
+      detail: lsOk ? 'Read / write available' : 'Blocked (private browsing?)'
+    });
+
+    const osrmUrl = CONFIG.OSRM_BASE + '/77.2167,28.6315;77.2295,28.6129?overview=false&steps=false';
+    const osrmRes = await timedFetch(osrmUrl);
+    results.push({
+      name: 'OSRM routing service',
+      ok: osrmRes.ok,
+      detail: osrmRes.ok ? 'Reachable · ' + osrmRes.ms + ' ms' : osrmRes.detail
+    });
+
+    const meteoUrl = CONFIG.METEO_BASE + '?latitude=28.6139&longitude=77.2090&current=temperature_2m&timezone=Asia%2FKolkata';
+    const meteoRes = await timedFetch(meteoUrl);
+    results.push({
+      name: 'Open-Meteo weather API',
+      ok: meteoRes.ok,
+      detail: meteoRes.ok ? 'Reachable · ' + meteoRes.ms + ' ms' : meteoRes.detail
+    });
+
+    const svgOk = typeof document.createElementNS === 'function';
+    results.push({
+      name: 'SVG chart rendering',
+      ok: svgOk,
+      detail: svgOk ? 'Supported' : 'Not supported by this browser'
+    });
+
+    results.push({
+      name: 'Fetch API',
+      ok: typeof fetch === 'function',
+      detail: typeof fetch === 'function' ? 'Available' : 'Not available'
+    });
+
+    results.push({
+      name: 'AbortController',
+      ok: typeof AbortController === 'function',
+      detail: typeof AbortController === 'function' ? 'Available' : 'Not available (older browser)'
+    });
+
+    const passed = results.filter(function (r) { return r.ok; }).length;
+
+    el.innerHTML =
+      '<div class="sc-row ' + (passed === results.length ? 'ok' : 'fail') + '" style="margin-bottom:12px">' +
+        '<span class="sc-dot"></span>' +
+        '<span class="sc-name">' + passed + ' of ' + results.length + ' checks passed</span>' +
+      '</div>' +
+      results.map(function (r) {
+        return '<div class="sc-row ' + (r.ok ? 'ok' : 'fail') + '">' +
+          '<span class="sc-dot"></span>' +
+          '<span class="sc-name">' + esc(r.name) + '</span>' +
+          '<span class="sc-detail">' + esc(r.detail) + '</span>' +
+        '</div>';
+      }).join('');
+  }
+
+  /* ----------------------------------------------------------
+     ABOUT VIEW
+     ---------------------------------------------------------- */
+  function renderAbout() {
+    const el = $('#aboutContent');
+    if (!el) return;
+
+    el.innerHTML =
+      '<div class="panel panel-pad" style="margin-bottom:16px">' +
+        '<div class="prose">' +
+          '<h3>What RouteMind NCR is</h3>' +
+          '<p>A single-page, browser-only mobility intelligence tool for the Delhi NCR region. It runs entirely in your browser — there is no server, no database and no account.</p>' +
+
+          '<h3>Data sources</h3>' +
+          '<ul>' +
+            '<li><strong>Routing:</strong> the public OSRM demo server (<code>router.project-osrm.org</code>) over the OpenStreetMap road network. Returns real route geometry, distance and free-flow duration, plus alternatives where available.</li>' +
+            '<li><strong>Map tiles:</strong> OpenStreetMap standard tiles.</li>' +
+            '<li><strong>Weather:</strong> the free Open-Meteo API — current conditions and hourly forecast.</li>' +
+            '<li><strong>Locations:</strong> a curated list of 24 NCR places. You can also pin any point by clicking the map or dragging a marker.</li>' +
+            '<li><strong>Storage:</strong> your browser’s <code>localStorage</code>, for preferences, theme and journey history.</li>' +
+          '</ul>' +
+
+          '<h3>What is real and what is not</h3>' +
+          '<ul>' +
+            '<li><strong>Real:</strong> route geometry, distance, free-flow duration, alternative routes, weather values, journey history, cost arithmetic, route scoring, map interaction.</li>' +
+            '<li><strong>Heuristic:</strong> the traffic / departure-time estimates in the Traffic tab. They apply a fixed, hand-written congestion profile to OSRM’s free-flow duration. This is <em>not</em> live traffic and <em>not</em> a trained model.</li>' +
+            '<li><strong>Your input:</strong> fuel efficiency, fuel price, toll amount and passenger count. RouteMind never invents toll data.</li>' +
+          '</ul>' +
+
+          '<h3>Route ranking algorithm</h3>' +
+          '<p>Routes are scored with a transparent weighted sum of normalised time, distance and cost. See the <strong>Compare</strong> tab for the full formula and a per-route breakdown. There is no machine learning involved.</p>' +
+
+          '<h3>Privacy</h3>' +
+          '<p>Nothing you enter leaves your browser except the coordinate pairs sent to OSRM and Open-Meteo to fulfil your own requests. There is no analytics, no tracking and no backend.</p>' +
+
+          '<h3>Rate limiting and caching</h3>' +
+          '<p>Requests to the public OSRM demo server are throttled to at most one every 1.3 seconds, and repeated identical route requests are served from an in-memory cache for the current session. Please do not hammer the public service.</p>' +
+
+          '<h3>Known limitations</h3>' +
+          '<ul>' +
+            '<li>The public OSRM demo server can be slow or unavailable at times, and it may return only one route for some trips.</li>' +
+            '<li>OSRM’s demo server gives free-flow times — no live congestion.</li>' +
+            '<li>Weather is point-based, not route-aware.</li>' +
+            '<li>Everything stored is local to one browser and one device.</li>' +
+            '<li>Reverse geocoding of map clicks is deliberately not implemented (public Nominatim usage policy). Pinned points are labelled with their coordinates.</li>' +
+          '</ul>' +
+        '</div>' +
+      '</div>' +
+
+      '<div class="section-title">' +
+        '<h2>Application self-check</h2>' +
+        '<p>Verifies libraries, APIs and browser capabilities</p>' +
+      '</div>' +
+      '<div class="panel panel-pad">' +
+        '<div id="selfCheck"></div>' +
+        '<button class="btn" id="rerunCheck" style="margin-top:12px">Re-run checks</button>' +
+      '</div>';
+
+    const btn = $('#rerunCheck');
+    if (btn) btn.addEventListener('click', runSelfCheck);
+
+    runSelfCheck();
+  }
+
+  /* ----------------------------------------------------------
+     NAVIGATION
+     ---------------------------------------------------------- */
+  function switchView(name) {
+    $$('.tab').forEach(function (t) {
+      t.classList.toggle('active', t.getAttribute('data-view') === name);
+    });
+    $$('.view').forEach(function (v) {
+      v.classList.toggle('active', v.id === 'view-' + name);
+    });
+
+    if (name === 'planner') {
+      setTimeout(function () { if (map) map.invalidateSize(); }, 80);
+    }
+    if (name === 'weather') {
+      renderWeather();
+    }
+    if (name === 'traffic') {
+      renderTraffic();
+    }
+    if (name === 'compare') {
+      renderCompare();
+    }
+    if (name === 'cost') {
+      renderCost();
+    }
+    if (name === 'history') {
+      renderHistory();
+    }
+    if (name === 'about') {
+      if (!$('#selfCheck')) renderAbout();
+    }
+  }
+
+  /* ----------------------------------------------------------
+     EVENT WIRING
+     ---------------------------------------------------------- */
+  function bindEvents() {
+    $$('.tab').forEach(function (t) {
+      t.addEventListener('click', function () {
+        switchView(t.getAttribute('data-view'));
+      });
+    });
+
+    const themeBtn = $('#themeToggle');
+    if (themeBtn) {
+      themeBtn.addEventListener('click', function () {
+        applyTheme(state.theme === 'dark' ? 'light' : 'dark');
+        saveState();
+      });
+    }
+
+    $('#originSelect').addEventListener('change', function (e) {
+      const p = PRESETS.find(function (x) { return x.id === e.target.value; });
+      if (!p) {
+        state.origin = null;
+        state.routes = [];
+        state.selectedId = null;
+        clearPolylines();
+        updateMarkers();
+        updateLocationReadouts();
+        renderRoutes();
+        renderCompare();
+        renderTraffic();
+        renderCost();
+        saveState();
+        return;
+      }
+      setLocation('origin', { name: p.name, lat: p.lat, lng: p.lng });
+    });
+
+    $('#destSelect').addEventListener('change', function (e) {
+      const p = PRESETS.find(function (x) { return x.id === e.target.value; });
+      if (!p) {
+        state.dest = null;
+        state.routes = [];
+        state.selectedId = null;
+        clearPolylines();
+        updateMarkers();
+        updateLocationReadouts();
+        renderRoutes();
+        renderCompare();
+        renderTraffic();
+        renderCost();
+        saveState();
+        return;
+      }
+      setLocation('dest', { name: p.name, lat: p.lat, lng: p.lng });
+    });
+
+    $('#pickOriginBtn').addEventListener('click', function () {
+      state.pickMode = state.pickMode === 'origin' ? null : 'origin';
+      updatePickUI();
+      if (state.pickMode) toast('Click anywhere on the map to set your origin.');
+    });
+
+    $('#pickDestBtn').addEventListener('click', function () {
+      state.pickMode = state.pickMode === 'dest' ? null : 'dest';
+      updatePickUI();
+      if (state.pickMode) toast('Click anywhere on the map to set your destination.');
+    });
+
+    $('#swapBtn').addEventListener('click', function () {
+      if (!state.origin && !state.dest) { toast('Nothing to swap yet.', 'warn'); return; }
+      const tmp = state.origin;
+      state.origin = state.dest;
+      state.dest = tmp;
+      state.routes = [];
+      state.selectedId = null;
+      clearPolylines();
+      updateMarkers();
+      updateLocationReadouts();
+      syncSelects();
+      renderRoutes();
+      renderCompare();
+      renderTraffic();
+      renderCost();
+      saveState();
+      scheduleAutoPlan();
+    });
+
+    $('#planBtn').addEventListener('click', function () { planRoute(); });
+
+    const dt = $('#departTime');
+    if (dt) {
+      dt.addEventListener('change', function () {
+        const parts = String(dt.value || '').split(':');
+        const h = parseInt(parts[0], 10);
+        if (isFinite(h)) {
+          state.departHour = ((h % 24) + 24) % 24;
+          renderTraffic();
+        }
+      });
+    }
+
+    const bindWeight = function (id, valId, key) {
+      const input = $(id);
+      const label = $(valId);
+      if (!input) return;
+      input.value = state.prefs[key];
+      if (label) label.textContent = state.prefs[key];
+      input.addEventListener('input', function () {
+        state.prefs[key] = parseInt(input.value, 10);
+        if (label) label.textContent = state.prefs[key];
+        saveState();
+        if (state.routes.length) {
+          scoreRoutes();
+          renderRoutes();
+          renderCompare();
+          renderTraffic();
+          renderCost();
+        }
+      });
+    };
+    bindWeight('#wTime', '#wTimeVal', 'wTime');
+    bindWeight('#wDistance', '#wDistanceVal', 'wDistance');
+    bindWeight('#wCost', '#wCostVal', 'wCost');
+
+    const chips = $('#quickChips');
+    if (chips) {
+      chips.innerHTML = QUICK_ROUTES.map(function (q) {
+        return '<button class="chip" data-from="' + q.from + '" data-to="' + q.to + '">' + esc(q.label) + '</button>';
+      }).join('');
+
+      chips.addEventListener('click', function (ev) {
+        const btn = ev.target.closest('.chip');
+        if (!btn) return;
+        const from = PRESETS.find(function (p) { return p.id === btn.getAttribute('data-from'); });
+        const to = PRESETS.find(function (p) { return p.id === btn.getAttribute('data-to'); });
+        if (!from || !to) return;
+        state.origin = { name: from.name, lat: from.lat, lng: from.lng };
+        state.dest = { name: to.name, lat: to.lat, lng: to.lng };
+        state.routes = [];
+        state.selectedId = null;
+        clearPolylines();
+        updateMarkers();
+        updateLocationReadouts();
+        syncSelects();
+        renderRoutes();
+        renderCompare();
+        renderTraffic();
+        renderCost();
+        saveState();
+        scheduleAutoPlan();
+      });
+    }
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && state.pickMode) {
+        state.pickMode = null;
+        updatePickUI();
+      }
+    });
+  }
+
+  /* ----------------------------------------------------------
+     BOOT
+     ---------------------------------------------------------- */
+  function init() {
+    loadState();
+    applyTheme(state.theme);
+
+    buildPresetSelects();
+    updateLocationReadouts();
+
+    const now = new Date();
+    state.departHour = now.getHours();
+    const dt = $('#departTime');
+    if (dt) dt.value = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+
+    initMap();
+    bindEvents();
+    updateMarkers();
+    updatePickUI();
+
+    renderRoutes();
+    renderCompare();
+    renderTraffic();
+    renderCost();
+    renderHistory();
+
+    if (state.origin && state.dest) {
+      scheduleAutoPlan();
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+
+})();
+</script>
+</body>
+</html>
